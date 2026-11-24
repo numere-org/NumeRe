@@ -313,11 +313,16 @@ NumeReWindow::NumeReWindow(const wxString& title, const wxPoint& pos, const wxSi
     int idxFolderOpen = m_iconManager->GetIconIndex("FOLDEROPEN");
 
     wxTreeItemId rootNode = m_fileTree->AddRoot(_guilang.get("GUI_TREE_WORKSPACE"), m_iconManager->GetIconIndex("WORKPLACE"));
-    m_projectFileFolders[0] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_DATAFILES"), idxFolderOpen);
-    m_projectFileFolders[1] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_SAVEDFILES"), idxFolderOpen);
-    m_projectFileFolders[2] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_SCRIPTS"), idxFolderOpen);
-    m_projectFileFolders[3] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_PROCEDURES"), idxFolderOpen);
-    m_projectFileFolders[4] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_PLOTS"), idxFolderOpen);
+    m_projectFileFolders[0] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_DATAFILES"),
+                                                     idxFolderOpen, -1, new FileNameTreeData(_guilang.get("GUI_TREE_DATAFILES"), true));
+    m_projectFileFolders[1] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_SAVEDFILES"),
+                                                     idxFolderOpen, -1, new FileNameTreeData(_guilang.get("GUI_TREE_SAVEDFILES"), true));
+    m_projectFileFolders[2] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_SCRIPTS"),
+                                                     idxFolderOpen, -1, new FileNameTreeData(_guilang.get("GUI_TREE_SCRIPTS"), true));
+    m_projectFileFolders[3] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_PROCEDURES"),
+                                                     idxFolderOpen, -1, new FileNameTreeData(_guilang.get("GUI_TREE_PROCEDURES"), true));
+    m_projectFileFolders[4] = m_fileTree->AppendItem(rootNode, _guilang.get("GUI_TREE_PLOTS"),
+                                                     idxFolderOpen, -1, new FileNameTreeData(_guilang.get("GUI_TREE_PLOTS"), true));
 
     g_logger.debug("Preparing function tree.");
     prepareFunctionTree();
@@ -1907,10 +1912,11 @@ void NumeReWindow::OnFileSystemEvent(wxFileSystemWatcherEvent& event)
          || type == wxFSW_EVENT_RENAME
          || type == wxFSW_EVENT_MODIFY) && event.GetPath().GetFullPath().find(".revisions") == std::string::npos)
     {
+        ModifiedFile modFile(type, event.GetPath().GetFullPath(), event.GetNewPath().GetFullPath());
+
         // Add only, if not already part of the list
-        if (std::find(m_modifiedFiles.begin(), m_modifiedFiles.end(),
-                      std::make_pair(type, event.GetPath().GetFullPath())) == m_modifiedFiles.end())
-            m_modifiedFiles.push_back(std::make_pair(type, event.GetPath().GetFullPath()));
+        if (std::find(m_modifiedFiles.begin(), m_modifiedFiles.end(), modFile) == m_modifiedFiles.end())
+            m_modifiedFiles.push_back(modFile);
 
         // Update the recent opened file list correspondingly
         if (type == wxFSW_EVENT_RENAME)
@@ -4858,6 +4864,34 @@ void NumeReWindow::OnStatusTimer(wxTimerEvent &WXUNUSED(event))
 
 
 /////////////////////////////////////////////////
+/// \brief A static helper function to create a
+/// navigation path, i.e. where the first
+/// directory element is replaced with the text
+/// shown for the root elements in the file tree.
+///
+/// \param filePath const wxString&
+/// \param vPaths const std::vector<std::string>&
+/// \param fileTree FileTree*
+/// \param projectFolders[5] wxTreeItemId
+/// \return wxString
+///
+/////////////////////////////////////////////////
+static wxString createNavigationPath(const wxString& filePath, const std::vector<std::string>& vPaths, FileTree* fileTree, wxTreeItemId projectFolders[5])
+{
+    std::string sFilePath = replacePathSeparator(wxToUtf8(filePath));
+
+    for (size_t i = LOADPATH; i < vPaths.size(); i++)
+    {
+        if (sFilePath.starts_with(replacePathSeparator(vPaths[i])))
+            return fileTree->GetItemText(projectFolders[i-LOADPATH])
+                + wxFromUtf8(sFilePath.substr(replacePathSeparator(vPaths[i]).length()));
+    }
+
+    return "";
+}
+
+
+/////////////////////////////////////////////////
 /// \brief This member function handles the events from the file event timer.
 ///
 /// \param event wxTimerEvent&
@@ -4874,7 +4908,7 @@ void NumeReWindow::OnFileEventTimer(wxTimerEvent& event)
     NumeReEditor* focusedEd = m_book->getFocusedEditor();
 
     // Copy data and clear the cache
-    std::vector<std::pair<int,wxString> > modifiedFiles = m_modifiedFiles;
+    std::vector<ModifiedFile> modifiedFiles = m_modifiedFiles;
     m_modifiedFiles.clear();
 
     // Create the relevant objects
@@ -4887,47 +4921,85 @@ void NumeReWindow::OnFileEventTimer(wxTimerEvent& event)
     bool refreshProcedureLibrary = false;
     std::vector<std::string> vPaths = m_terminal->getPathSettings();
     std::array<bool, PATH_LAST-LOADPATH> pathsToRefresh;
+    int folderIcon = m_iconManager->GetIconIndex("FOLDEROPEN");
 
     // Fill the refresh indicator with false values
     pathsToRefresh.fill(false);
 
-    g_logger.info("File event handler: catched " + toString(modifiedFiles.size()) + " file events.");
+    g_logger.info("[FILE-EVENT] Catched " + toString(modifiedFiles.size()) + " file events.");
 
     // Go through all cached events
-    for (size_t i = 0; i < modifiedFiles.size(); i++)
+    for (const ModifiedFile& modFile : modifiedFiles)
     {
-        wxFileName filename(modifiedFiles[i].second);
-
-        if (modifiedFiles[i].first == wxFSW_EVENT_DELETE
-            || modifiedFiles[i].first == wxFSW_EVENT_CREATE
-            || modifiedFiles[i].first == wxFSW_EVENT_RENAME)
+        if (modFile.modType == wxFSW_EVENT_DELETE
+            || modFile.modType == wxFSW_EVENT_CREATE
+            || modFile.modType == wxFSW_EVENT_RENAME)
         {
             // These event types require refreshing of
             // the created file trees and the procedure
             // library, if necessary
-            std::string sEventpath = replacePathSeparator(wxToUtf8(modifiedFiles[i].second));
+            wxString navigationPath = createNavigationPath(modFile.filePath, vPaths, m_fileTree, m_projectFileFolders);
+            wxString newNavigationPath = createNavigationPath(modFile.newFilePath, vPaths, m_fileTree, m_projectFileFolders);
 
-            for (size_t j = LOADPATH; j < vPaths.size(); j++)
+            if (navigationPath.length())
             {
-                if (sEventpath.find(replacePathSeparator(vPaths[j])) != std::string::npos)
+                wxString fileExtension;
+
+                if (navigationPath.find('.') != std::string::npos)
+                    fileExtension = navigationPath.substr(navigationPath.rfind('.')+1);
+
+                if (modFile.modType == wxFSW_EVENT_RENAME)
                 {
-                    pathsToRefresh[j-LOADPATH] = true;
-                    break;
+                    g_logger.info("[FILE-EVENT] Renamed '" + wxToUtf8(modFile.filePath) + "' -> '" + wxToUtf8(modFile.newFilePath) + "'");
+
+                    if (newNavigationPath.find('.') != std::string::npos)
+                        fileExtension = newNavigationPath.substr(newNavigationPath.rfind('.')+1);
+                    else
+                        fileExtension = "";
+
+                    if (newNavigationPath.length())
+                        m_fileTree->renameEntry(navigationPath, newNavigationPath, modFile.newFilePath,
+                                                m_iconManager->GetIconIndex(fileExtension), folderIcon);
+                    else
+                    {
+                        // Check for non-existence
+                        if (!wxFileName::Exists(modFile.filePath))
+                            m_fileTree->deleteEntry(navigationPath);
+                    }
+                }
+                else if (modFile.modType == wxFSW_EVENT_CREATE)
+                {
+                    g_logger.info("[FILE-EVENT] Created '" + wxToUtf8(modFile.filePath) + "'");
+
+                    // Check for existence:
+                    if (wxFileName::Exists(modFile.filePath))
+                        m_fileTree->createEntry(navigationPath, modFile.filePath,
+                                                m_iconManager->GetIconIndex(fileExtension), folderIcon);
+                }
+                else
+                {
+                    g_logger.info("[FILE-EVENT] Deleted '" + wxToUtf8(modFile.filePath) + "'");
+
+                    // Check for non-existence
+                    if (!wxFileName::Exists(modFile.filePath))
+                        m_fileTree->deleteEntry(navigationPath);
                 }
             }
 
             // Mark the procedure library as to be
             // refreshed
-            if (sEventpath.ends_with(".nprc")
-                || sEventpath.ends_with(".nscr")
-                || sEventpath.ends_with(".nlyt"))
+            if (modFile.filePath.EndsWith(".nprc")
+                || modFile.filePath.EndsWith(".nscr")
+                || modFile.filePath.EndsWith(".nlyt"))
                refreshProcedureLibrary = true;
 
         }
-        else if (modifiedFiles[i].first == wxFSW_EVENT_MODIFY)
+        else if (modFile.modType == wxFSW_EVENT_MODIFY)
         {
+            wxFileName filename(modFile.filePath);
+
             // Ignore modified directories
-            if (!filename.GetExt().length() && wxFileName::DirExists(modifiedFiles[i].second))
+            if (filename.DirExists())
                 continue;
 
             // This event type indicate, that files might have
@@ -4936,25 +5008,25 @@ void NumeReWindow::OnFileEventTimer(wxTimerEvent& event)
             //
             // Mark the procedure library as to be
             // refreshed
-            if (modifiedFiles[i].second.EndsWith(".nprc")
-                || modifiedFiles[i].second.EndsWith(".nscr")
-                || modifiedFiles[i].second.EndsWith(".nlyt"))
+            if (modFile.filePath.EndsWith(".nprc")
+                || modFile.filePath.EndsWith(".nscr")
+                || modFile.filePath.EndsWith(".nlyt"))
                 refreshProcedureLibrary = true;
 
             // Ignore files, which have been saved by NumeRe
             // currently and therefore are result of a modify
             // event
-            auto iter = m_filesLastSaveTime.find(modifiedFiles[i].second);
+            auto iter = m_filesLastSaveTime.find(modFile.filePath);
 
             if (iter != m_filesLastSaveTime.end()
                 && (iter->second == 0 || time(0) - iter->second < 5))
             {
-                g_logger.info("Ignored '" + wxToUtf8(modifiedFiles[i].second)
+                g_logger.info("[FILE-EVENT] Ignored '" + wxToUtf8(modFile.filePath)
                               + "' due to last modification time difference: " + toString((int)(time(0) - iter->second)));
                 continue;
             }
             else if (iter != m_filesLastSaveTime.end())
-                g_logger.info("Reloading '" + wxToUtf8(modifiedFiles[i].second)
+                g_logger.info("[FILE-EVENT] Reloading '" + wxToUtf8(modFile.filePath)
                               + "' due to last modification time difference: " + toString((int)(time(0) - iter->second)));
 
             // Ignore also files, whose modification time differs
@@ -4978,40 +5050,29 @@ void NumeReWindow::OnFileEventTimer(wxTimerEvent& event)
             // the file was modified from the outside. Files with
             // a revision list, will therefore never lose their
             // changes, even if the user disagrees with the reloading
-            if (manager.hasRevisions(modifiedFiles[i].second) && m_options->GetKeepBackupFile())
+            if (manager.hasRevisions(modFile.filePath) && m_options->GetKeepBackupFile())
             {
-                std::unique_ptr<FileRevisions> revisions(manager.getRevisions(modifiedFiles[i].second));
-                g_logger.info("Adding external revision to '" + wxToUtf8(modifiedFiles[i].second) + "'.");
+                std::unique_ptr<FileRevisions> revisions(manager.getRevisions(modFile.filePath));
+                g_logger.info("[FILE-EVENT] Adding external revision to '" + wxToUtf8(modFile.filePath) + "'.");
 
                 if (revisions)
-                    revisions->addExternalRevision(modifiedFiles[i].second);
+                    revisions->addExternalRevision(modFile.filePath);
             }
 
             // Ignore files on the current blacklist
-            if (isOnReloadBlackList(modifiedFiles[i].second))
+            if (isOnReloadBlackList(modFile.filePath))
                 continue;
 
-            reloadFileIfOpen(modifiedFiles[i].second, false);
+            reloadFileIfOpen(modFile.filePath, false);
         }
     }
 
-    // Now refresh all folders, which have been marked
-    // as to be refreshed
-    for (size_t i = 0; i < pathsToRefresh.size(); i++)
-    {
-        if (pathsToRefresh[i])
-        {
-            m_fileTree->DeleteChildren(m_projectFileFolders[i]);
-            LoadFilesToTree(wxFromUtf8(vPaths[i+LOADPATH]), fileType[i], m_projectFileFolders[i]);
-        }
-    }
-
-    g_logger.debug("All necessary file trees have been refreshed.");
+    g_logger.debug("[FILE-EVENT] All necessary file trees have been refreshed.");
 
     // Now refresh the procedure library
     if (refreshProcedureLibrary)
     {
-        g_logger.info("Refreshing procedure library.");
+        g_logger.info("[FILE-EVENT] Refreshing procedure library.");
         CreateProcedureTree(vPaths[PROCPATH]);
         m_terminal->UpdateLibrary();
     }
@@ -5356,6 +5417,12 @@ void NumeReWindow::EvaluateOptions()
 
         // Fill the contents to the tree
         std::vector<std::string> vPaths = m_terminal->getPathSettings();
+
+        for (int i = LOADPATH; i < PATH_LAST; i++)
+        {
+            static_cast<FileNameTreeData*>(m_fileTree->GetItemData(m_projectFileFolders[i-LOADPATH]))->filename = wxFromUtf8(vPaths[i]);
+        }
+
         LoadFilesToTree(wxFromUtf8(vPaths[LOADPATH]),
                         wxFromUtf8(m_options->getSetting(SETTING_S_LOADPATHMASK).stringval()),
                         m_projectFileFolders[0]);

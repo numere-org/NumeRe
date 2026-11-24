@@ -20,20 +20,31 @@
 #define FILETREE_HPP
 
 #include <wx/wx.h>
+#include <wx/filename.h>
 #include <wx/treectrl.h>
 
+/////////////////////////////////////////////////
+/// \brief This class represents the specialised
+/// tree control in the left sidebar.
+/////////////////////////////////////////////////
 class FileTree : public wxTreeCtrl
 {
     public:
         FileTree(wxWindow* parent, wxWindowID id = wxID_ANY, const wxPoint& pos = wxDefaultPosition, const wxSize& size = wxDefaultSize, long style = wxTR_DEFAULT_STYLE, const wxValidator& validator = wxDefaultValidator, const wxString& name = wxTreeCtrlNameStr) : wxTreeCtrl(parent, id, pos, size, style, validator, name) {};
 
         void SetDnDHighlight(const wxTreeItemId& itemToHighLight);
+        void createEntry(const wxFileName& navigationPath,
+                         const wxString& fullPath,
+                         int imageId, int folderImageId);
+        void renameEntry(const wxFileName& navigationPath,
+                         const wxFileName& newNavigationPath,
+                         const wxString& fullNewPath,
+                         int imageId, int folderImageId);
+        void deleteEntry(const wxFileName& navigationPath);
     private:
-        void OnEnter(wxMouseEvent& event);
+        wxTreeItemId findOrCreateRootNode(const wxFileName& path, int folderImageId);
 
         wxTreeItemId m_currentHighLight;
-
-    DECLARE_EVENT_TABLE();
 };
 
 #endif // FILETREE_HPP

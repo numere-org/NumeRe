@@ -133,6 +133,28 @@ class wxCHMHelpController;
 class DebugViewer;
 class DefaultPage;
 
+/////////////////////////////////////////////////
+/// \brief Carries the relevant information from
+/// any modification detected by a file system
+/// event.
+/////////////////////////////////////////////////
+struct ModifiedFile
+{
+    int modType;
+    wxString filePath;
+    wxString newFilePath;
+
+    ModifiedFile(int modificationType, const wxString& path, const wxString& newPath = "") : modType(modificationType), filePath(path), newFilePath(newPath)
+    {
+        //
+    }
+
+    bool operator==(const ModifiedFile& other)
+    {
+        return modType == other.modType && filePath == other.filePath && newFilePath == other.newFilePath;
+    }
+};
+
 
 /////////////////////////////////////////////////
 /// \brief This class is the actual NumeRe main
@@ -438,7 +460,7 @@ class NumeReWindow : public wxFrame
         bool m_multiRowState;
         bool m_loadingFilesDuringStartup;
         std::map<int, wxMenuItem*> m_menuItems;
-        std::vector<std::pair<int, wxString> > m_modifiedFiles;
+        std::vector<ModifiedFile> m_modifiedFiles;
         std::map<wxWindow*, WindowType> m_openedWindows;
         std::map<size_t, std::string> m_pluginMenuMap;
         RecentFilesManager m_recentOpenedFiles;

@@ -41,11 +41,12 @@ class ToolTipTreeData : public wxTreeItemData
 class FileNameTreeData : public ToolTipTreeData
 {
     public:
-        FileNameTreeData() : ToolTipTreeData(), isDir(false), isFunction(false), isCommand(false), isConstant(false), isMethod(false) {};
+        FileNameTreeData(const wxString& file = "", bool dir = false) : ToolTipTreeData(), filename(file), isDir(dir), isFunction(false), isCommand(false), isConstant(false), isMethod(false) {};
+
+        wxString filename;
         bool isDir;
         bool isFunction;
         bool isCommand;
         bool isConstant;
         bool isMethod;
-        wxString filename;
 };

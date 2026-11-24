@@ -107,8 +107,7 @@ wxDirTraverseResult DirTraverser::OnFile(const wxString& filename)
         ncurrentdepth--;
     }
 
-    FileNameTreeData* data = new FileNameTreeData();
-    data->filename = filename;
+    FileNameTreeData* data = new FileNameTreeData(filename);
 
     rootNode->AppendItem(vcurrentnodes.back(), filename.substr(filename.rfind('\\')+1), iconManager->GetIconIndex(extension),-1, data);
     return wxDIR_CONTINUE;
@@ -149,9 +148,7 @@ wxDirTraverseResult DirTraverser::OnDir(const wxString& dirname)
     if (ndepth > ncurrentdepth)
         ncurrentdepth = ndepth;
 
-    FileNameTreeData* data = new FileNameTreeData();
-    data->filename = dirname;
-    data->isDir = true;
+    FileNameTreeData* data = new FileNameTreeData(dirname, true);
     vcurrentnodes.push_back(rootNode->AppendItem(vcurrentnodes.back(), dirname.substr(dirname.rfind('\\')+1), iconManager->GetIconIndex("FOLDEROPEN"), -1, data));
 
     return wxDIR_CONTINUE;
