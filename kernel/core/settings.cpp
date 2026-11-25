@@ -76,6 +76,8 @@ Settings::Settings() : FileSystem()
     m_settings[SETTING_S_SCRIPTPATHMASK] = SettingsValue("*.nscr;*.nlyt;*.npkp;*.nhlp", SettingsValue::SAVE | SettingsValue::UIREFRESH);
     m_settings[SETTING_S_PROCPATHMASK] = SettingsValue("*.nprc;*.nlyt;*.nhlp", SettingsValue::SAVE | SettingsValue::UIREFRESH);
     m_settings[SETTING_S_PLOTFONT] = SettingsValue("pagella");
+    m_settings[SETTING_S_PLOTPALETTE] = SettingsValue("rbGqmPunclRBgQMpUNCL");
+    m_settings[SETTING_S_PLOTCOLORSCHEME] = SettingsValue("viridis");
 
     m_settings[SETTING_S_LATEXROOT] = SettingsValue("C:/Program Files", SettingsValue::SAVE | SettingsValue::PATH | SettingsValue::UIREFRESH);
     m_settings[SETTING_B_PRINTINCOLOR] = SettingsValue(false, SettingsValue::SAVE | SettingsValue::IMMUTABLE);

@@ -117,6 +117,8 @@ void NumeReKernel::setKernelSettings(const Settings& _settings)
 {
     _option.copySettings(_settings);
     _debugger.setActive(_settings.useDebugger());
+    _pData.setPalette(_option.getSetting(SETTING_S_PLOTPALETTE).stringval());
+    _pData.setDefaultScheme(_option.getSetting(SETTING_S_PLOTCOLORSCHEME).stringval());
 
     synchronizePathSettings();
 }
@@ -319,6 +321,11 @@ void NumeReKernel::StartUp(NumeReTerminal* _parent, const std::string& __sPath, 
     // Load the binary plot font
     g_logger.info("Loading plotting font.");
     _fontData.LoadFont(_option.getDefaultPlotFont().c_str(), (_option.getExePath() + "\\fonts").c_str());
+
+    g_logger.info("Setting plotting defaults.");
+    _pData.setPalette(_option.getSetting(SETTING_S_PLOTCOLORSCHEME).stringval());
+    _pData.setDefaultScheme(_option.getSetting(SETTING_S_PLOTCOLORSCHEME).stringval());
+    _pData.reset();
 
     // Load the autosave file
     if (fileExists(sCacheFile))

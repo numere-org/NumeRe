@@ -435,6 +435,33 @@ void OptionsDialog::CreateStylePage()
     group->Add(fontSizer, 0, wxALIGN_LEFT | wxALL, ELEMENT_BORDER);
     group->Add(plotFontSizer, 0, wxALIGN_LEFT | wxALL, ELEMENT_BORDER);
 
+    // Create a group for the plot colors
+    group = panel->createGroup(_guilang.get("GUI_OPTIONS_PLOTCOLORS"));
+
+    panel->AddStaticText(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_PLOTCOLOR_DESC"));
+    m_plotPalette = panel->CreateTextInput(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_PALETTE"), "");
+
+    panel->AddStaticText(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_COLORSCHEME"));
+    wxArrayString defaultSchemes;
+    defaultSchemes.Add("coast");
+    defaultSchemes.Add("cold");
+    defaultSchemes.Add("copper");
+    defaultSchemes.Add("grey");
+    defaultSchemes.Add("hot");
+    defaultSchemes.Add("moy");
+    defaultSchemes.Add("plasma");
+    defaultSchemes.Add("viridis");
+    defaultSchemes.Add("coolwarm");
+    defaultSchemes.Add("polarity");
+    defaultSchemes.Add("ryg");
+    defaultSchemes.Add("spectral");
+    defaultSchemes.Add("hue");
+    defaultSchemes.Add("map");
+    defaultSchemes.Add("rainbow");
+    defaultSchemes.Add("turbo");
+
+    m_plotColorScheme = panel->CreateComboBox(group->GetStaticBox(), group, defaultSchemes);
+
     // Add the grouped page to the notebook
     m_optionsNotebook->AddPage(panel, "Style");
 }
@@ -907,6 +934,12 @@ bool OptionsDialog::EvaluateOptions()
     mSettings[SETTING_B_SAVESASHS].active() = m_saveSashPositions->IsChecked();
     mSettings[SETTING_B_SAVEWINDOWSIZE].active() = m_saveWindowPosition->IsChecked();
     mSettings[SETTING_S_TOOLBARICONSTYLE].stringval() = m_iconStyle->GetValue();
+    mSettings[SETTING_S_PLOTPALETTE].stringval() = wxToUtf8(m_plotPalette->GetValue());
+
+    if (m_plotColorScheme->GetSelection() != wxNOT_FOUND)
+        mSettings[SETTING_S_PLOTCOLORSCHEME].stringval() = wxToUtf8(m_plotColorScheme->GetString(m_plotColorScheme->GetSelection()));
+    else
+        mSettings[SETTING_S_PLOTCOLORSCHEME].stringval() = wxToUtf8(m_plotColorScheme->GetValue());
 
     wxString selectedPrintStyleString = m_printStyle->GetValue();
 
@@ -991,7 +1024,10 @@ void OptionsDialog::InitializeDialog()
     m_scriptFileMask->SetValue(wxFromUtf8(mSettings[SETTING_S_SCRIPTPATHMASK].stringval()));
     m_procFileMask->SetValue(wxFromUtf8(mSettings[SETTING_S_PROCPATHMASK].stringval()));
     m_plotFileMask->SetValue(wxFromUtf8(mSettings[SETTING_S_PLOTPATHMASK].stringval()));
+
     m_defaultFont->SetValue(wxFromUtf8(mSettings[SETTING_S_PLOTFONT].stringval()));
+    m_plotPalette->SetValue(wxFromUtf8(mSettings[SETTING_S_PLOTPALETTE].stringval()));
+    m_plotColorScheme->SetValue(wxFromUtf8(mSettings[SETTING_S_PLOTCOLORSCHEME].stringval()));
 
     m_precision->SetValue(mSettings[SETTING_V_PRECISION].value());
     m_autosaveinterval->SetValue(mSettings[SETTING_V_AUTOSAVE].value());

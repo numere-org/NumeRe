@@ -193,6 +193,8 @@ class OptionsDialog: public wxDialog
         TextField* m_procFileMask;
         TextField* m_plotFileMask;
         wxTextCtrl* m_LaTeXRoot;
+        TextField* m_plotPalette;
+        wxComboBox* m_plotColorScheme;
 
         wxComboBox* m_defaultFont;
         wxSpinCtrl* m_precision;

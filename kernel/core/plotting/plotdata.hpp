@@ -167,6 +167,8 @@ class PlotData : public FileSystem
         double dOrigin[3];
         unsigned short nSlices[3];
         int nTargetGUI[2];
+        std::string sDefaultPalette;
+        std::string sDefaultScheme;
 
         bool logicalSettings[LOG_SETTING_SIZE];
         int intSettings[INT_SETTING_SIZE];
@@ -184,10 +186,14 @@ class PlotData : public FileSystem
         void replaceControlChars(std::string& sString);
         std::string removeSurroundingQuotationMarks(const std::string& sString);
         void rangeByPercentage(double* dData, size_t nLength, double dLowerPercentage, double dUpperPercentage, std::vector<double>& vRanges);
+        void setColorScheme(const std::string& scheme);
+        void setBgColorScheme(const std::string& scheme);
 
     public:
         PlotData();
 
+        void setPalette(const std::string& sPalette);
+        void setDefaultScheme(const std::string& sScheme);
         void setParams(const std::string& __sCmd, int nType = ALL);
         std::string getParams(bool asstr = false) const;
         std::string getAxisLabel(size_t axis) const;

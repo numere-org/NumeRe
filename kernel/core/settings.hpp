@@ -68,6 +68,8 @@
 #define SETTING_S_SCRIPTPATHMASK      "path.scriptpath.filemask"
 #define SETTING_S_PROCPATHMASK        "path.procpath.filemask"
 #define SETTING_S_PLOTFONT            "plotting.plotfont"
+#define SETTING_S_PLOTPALETTE         "plotting.palette"
+#define SETTING_S_PLOTCOLORSCHEME     "plotting.colorscheme"
 
 // Setting value definitions for the GUI
 #define SETTING_B_SHOWGRIDLINES       "table.ui.showgrid"

@@ -22,7 +22,7 @@
 #include "plotdata.hpp"
 #include "../../kernel.hpp"
 #include "../utils/filecheck.hpp"
-#define STYLES_COUNT 20
+#define STYLES_COUNT 20ull
 
 extern mglGraph _fontData;
 const char* SECAXIS_DEFAULT_COLOR = "k";
@@ -249,7 +249,45 @@ static std::map<std::string, std::string> getColorSchemes()
 /////////////////////////////////////////////////
 PlotData::PlotData() : FileSystem()
 {
+    sDefaultPalette = "rbGqmPunclRBgQMpUNCL";
+    sDefaultScheme = "viridis";
+
     PlotData::reset();
+}
+
+
+/////////////////////////////////////////////////
+/// \brief Sets the default palette to be used.
+///
+/// \param sPalette const std::string&
+/// \return void
+///
+/////////////////////////////////////////////////
+void PlotData::setPalette(const std::string& sPalette)
+{
+    if (checkColorChars(sPalette))
+    {
+        for (size_t i = 0; i < std::min(STYLES_COUNT, sPalette.length()); i++)
+        {
+            if (sPalette[i] == ' ')
+                continue;
+
+            sDefaultPalette[i] = sPalette[i];
+        }
+    }
+}
+
+
+/////////////////////////////////////////////////
+/// \brief Sets the default scheme to be used.
+///
+/// \param sScheme const std::string&
+/// \return void
+///
+/////////////////////////////////////////////////
+void PlotData::setDefaultScheme(const std::string& sScheme)
+{
+    sDefaultScheme = sScheme;
 }
 
 
@@ -268,7 +306,6 @@ void PlotData::setParams(const std::string& sCmd, int nType)
 {
     mu::Parser& _parser = NumeReKernel::getInstance()->getParser();
     static std::map<std::string,std::pair<PlotData::LogicalPlotSetting,PlotData::ParamType>> mGenericSwitches = getGenericSwitches();
-    static std::map<std::string,std::string> mColorSchemes = getColorSchemes();
 
     if (findParameter(sCmd, "reset") && (nType == ALL || nType & SUPERGLOBAL))
         reset();
@@ -1134,98 +1171,9 @@ void PlotData::setParams(const std::string& sCmd, int nType)
         std::string sTemp = getArgAtPos(sCmd, nPos, ARGEXTRACT_NONE);
 
         if (sTemp.front() == '"')
-        {
-            std::string __sColorScheme = parseOpt(sCmd, nPos).printVals();
-
-            if (!checkColorChars(__sColorScheme))
-                stringSettings[STR_COLORSCHEME] = mColorSchemes["std"];
-            else
-            {
-                if (__sColorScheme == "#" && stringSettings[STR_COLORSCHEME].find('#') == std::string::npos)
-                    stringSettings[STR_COLORSCHEME] += '#';
-                else if (__sColorScheme == "|" && stringSettings[STR_COLORSCHEME].find('|') == std::string::npos)
-                    stringSettings[STR_COLORSCHEME] += '|';
-                else if ((__sColorScheme == "#|" || __sColorScheme == "|#") && (stringSettings[STR_COLORSCHEME].find('#') == std::string::npos || stringSettings[STR_COLORSCHEME].find('|') == std::string::npos))
-                {
-                    if (stringSettings[STR_COLORSCHEME].find('#') == std::string::npos && stringSettings[STR_COLORSCHEME].find('|') != std::string::npos)
-                        stringSettings[STR_COLORSCHEME] += '#';
-                    else if (stringSettings[STR_COLORSCHEME].find('|') == std::string::npos && stringSettings[STR_COLORSCHEME].find('#') != std::string::npos)
-                        stringSettings[STR_COLORSCHEME] += '|';
-                    else
-                        stringSettings[STR_COLORSCHEME] += "#|";
-                }
-                else if (__sColorScheme != "#" && __sColorScheme != "|" && __sColorScheme != "#|" && __sColorScheme != "|#")
-                    stringSettings[STR_COLORSCHEME] = __sColorScheme;
-            }
-        }
+            setColorScheme(parseOpt(sCmd, nPos).print());
         else
-        {
-            auto iter = mColorSchemes.find(sTemp);
-
-            if (iter != mColorSchemes.end())
-                stringSettings[STR_COLORSCHEME] = iter->second;
-            else
-                stringSettings[STR_COLORSCHEME] = mColorSchemes["std"];
-        }
-
-        if (stringSettings[STR_COLORSCHEME].length() > 32)
-            stringSettings[STR_COLORSCHEME] = mColorSchemes["std"];
-
-        while (stringSettings[STR_COLORSCHEME].find(' ') != std::string::npos)
-        {
-            stringSettings[STR_COLORSCHEME].erase(stringSettings[STR_COLORSCHEME].find(' '),1);
-        }
-
-        stringSettings[STR_COLORSCHEMELIGHT] = "";
-        stringSettings[STR_COLORSCHEMEMEDIUM] = "";
-
-        for (size_t i = 0; i < stringSettings[STR_COLORSCHEME].length(); i++)
-        {
-            if (stringSettings[STR_COLORSCHEME][i] == '#' || stringSettings[STR_COLORSCHEME][i] == '|')
-            {
-                stringSettings[STR_COLORSCHEMELIGHT] += stringSettings[STR_COLORSCHEME][i];
-                stringSettings[STR_COLORSCHEMEMEDIUM] += stringSettings[STR_COLORSCHEME][i];
-                continue;
-            }
-
-            if (stringSettings[STR_COLORSCHEME][i] == '{'
-                && i+3 < stringSettings[STR_COLORSCHEME].length()
-                && stringSettings[STR_COLORSCHEME][i+3] == '}')
-            {
-                stringSettings[STR_COLORSCHEMELIGHT] += "{";
-                stringSettings[STR_COLORSCHEMEMEDIUM] += "{";
-                stringSettings[STR_COLORSCHEMELIGHT] += stringSettings[STR_COLORSCHEME][i+1];
-                stringSettings[STR_COLORSCHEMEMEDIUM] += stringSettings[STR_COLORSCHEME][i+1];
-
-                if (stringSettings[STR_COLORSCHEME][i+2] >= '2' && stringSettings[STR_COLORSCHEME][i+2] <= '8')
-                {
-                    stringSettings[STR_COLORSCHEMEMEDIUM] += stringSettings[STR_COLORSCHEME][i+2]-1;
-
-                    if (stringSettings[STR_COLORSCHEME][i+2] < '6')
-                        stringSettings[STR_COLORSCHEMELIGHT] += stringSettings[STR_COLORSCHEME][i+2]+3;
-                    else
-                        stringSettings[STR_COLORSCHEMELIGHT] += "9";
-
-                    stringSettings[STR_COLORSCHEMELIGHT] += "}";
-                    stringSettings[STR_COLORSCHEMEMEDIUM] += "}";
-                }
-                else
-                {
-                    stringSettings[STR_COLORSCHEMELIGHT] += stringSettings[STR_COLORSCHEME].substr(i+2,2);
-                    stringSettings[STR_COLORSCHEMEMEDIUM] += stringSettings[STR_COLORSCHEME].substr(i+2,2);
-                }
-
-                i += 3;
-                continue;
-            }
-
-            stringSettings[STR_COLORSCHEMELIGHT] += "{";
-            stringSettings[STR_COLORSCHEMELIGHT] += stringSettings[STR_COLORSCHEME][i];
-            stringSettings[STR_COLORSCHEMELIGHT] += "8}";
-            stringSettings[STR_COLORSCHEMEMEDIUM] += "{";
-            stringSettings[STR_COLORSCHEMEMEDIUM] += stringSettings[STR_COLORSCHEME][i];
-            stringSettings[STR_COLORSCHEMEMEDIUM] += "4}";
-        }
+            setColorScheme(sTemp);
     }
 
     if (findParameter(sCmd, "bgcolorscheme", '=') && (nType == ALL || nType & LOCAL))
@@ -1234,72 +1182,23 @@ void PlotData::setParams(const std::string& sCmd, int nType)
         std::string sTemp = getArgAtPos(sCmd, nPos, ARGEXTRACT_NONE);
 
         if (sTemp.front() == '"')
-        {
-            std::string __sBGColorScheme = parseOpt(sCmd, nPos).printVals();
-            StripSpaces(__sBGColorScheme);
-
-            if (!checkColorChars(__sBGColorScheme))
-                stringSettings[STR_BACKGROUNDCOLORSCHEME] = mColorSchemes["std"];
-            else
-            {
-                if (__sBGColorScheme == "#"
-                    && stringSettings[STR_BACKGROUNDCOLORSCHEME].find('#') == std::string::npos)
-                    stringSettings[STR_BACKGROUNDCOLORSCHEME] += '#';
-                else if (__sBGColorScheme == "|"
-                         && stringSettings[STR_BACKGROUNDCOLORSCHEME].find('|') == std::string::npos)
-                    stringSettings[STR_BACKGROUNDCOLORSCHEME] += '|';
-                else if ((__sBGColorScheme == "#|" || __sBGColorScheme == "|#")
-                         && (stringSettings[STR_BACKGROUNDCOLORSCHEME].find('#') == std::string::npos
-                             || stringSettings[STR_BACKGROUNDCOLORSCHEME].find('|') == std::string::npos))
-                {
-                    if (stringSettings[STR_BACKGROUNDCOLORSCHEME].find('#') == std::string::npos
-                        && stringSettings[STR_BACKGROUNDCOLORSCHEME].find('|') != std::string::npos)
-                        stringSettings[STR_BACKGROUNDCOLORSCHEME] += '#';
-                    else if (stringSettings[STR_BACKGROUNDCOLORSCHEME].find('|') == std::string::npos
-                             && stringSettings[STR_BACKGROUNDCOLORSCHEME].find('#') != std::string::npos)
-                        stringSettings[STR_BACKGROUNDCOLORSCHEME] += '|';
-                    else
-                        stringSettings[STR_BACKGROUNDCOLORSCHEME] += "#|";
-                }
-                else if (__sBGColorScheme != "#" && __sBGColorScheme != "|" && __sBGColorScheme != "#|" && __sBGColorScheme != "|#")
-                    stringSettings[STR_BACKGROUNDCOLORSCHEME] = __sBGColorScheme;
-            }
-        }
+            setBgColorScheme(parseOpt(sCmd, nPos).print());
         else
-        {
-            StripSpaces(sTemp);
-
-            auto iter = mColorSchemes.find(sTemp);
-
-            if (iter != mColorSchemes.end())
-                stringSettings[STR_BACKGROUNDCOLORSCHEME] = iter->second;
-            else if (sTemp == "real")
-                stringSettings[STR_BACKGROUNDCOLORSCHEME] = "<<REALISTIC>>";
-            else
-                stringSettings[STR_BACKGROUNDCOLORSCHEME] = mColorSchemes["std"];
-        }
-
-        if (stringSettings[STR_BACKGROUNDCOLORSCHEME].length() > 32)
-            stringSettings[STR_BACKGROUNDCOLORSCHEME] = mColorSchemes["std"];
-
-        while (stringSettings[STR_BACKGROUNDCOLORSCHEME].find(' ') != std::string::npos)
-        {
-            stringSettings[STR_BACKGROUNDCOLORSCHEME] = stringSettings[STR_BACKGROUNDCOLORSCHEME].substr(0, stringSettings[STR_BACKGROUNDCOLORSCHEME].find(' ')) + stringSettings[STR_BACKGROUNDCOLORSCHEME].substr(stringSettings[STR_BACKGROUNDCOLORSCHEME].find(' ')+1);
-        }
+            setBgColorScheme(sTemp);
     }
 
     if (findParameter(sCmd, "plotcolors", '=') && (nType == ALL || nType & LOCAL))
     {
         size_t nPos = findParameter(sCmd, "plotcolors", '=')+10;
         std::string sTemp = parseOpt(sCmd, nPos).printVals();
+
         if (checkColorChars(sTemp))
         {
-            for (size_t i = 0; i < sTemp.length(); i++)
+            for (size_t i = 0; i < std::min(STYLES_COUNT, sTemp.length()); i++)
             {
-                if (i >= STYLES_COUNT)
-                    break;
                 if (sTemp[i] == ' ')
                     continue;
+
                 stringSettings[STR_COLORS][i] = sTemp[i];
             }
         }
@@ -1412,7 +1311,7 @@ void PlotData::setParams(const std::string& sCmd, int nType)
 
         if (checkPointChars(sTemp))
         {
-            int nChar = 0;
+            size_t nChar = 0;
             std::string sChar = "";
             for (size_t i = 0; i < sTemp.length(); i++)
             {
@@ -1931,6 +1830,128 @@ void PlotData::setParams(const std::string& sCmd, int nType)
 
 
 /////////////////////////////////////////////////
+/// \brief Static helper function to decode a
+/// user-supplied colorscheme.
+///
+/// \param newScheme const std::string&
+/// \param schemeSetting std::string&
+/// \param mColorSchemes const std::map<std::string,std::string>&
+/// \return void
+///
+/////////////////////////////////////////////////
+static void decodeColorScheme(const std::string& newScheme, std::string& schemeSetting, const std::map<std::string,std::string>& mColorSchemes)
+{
+    if (newScheme.front() == '"')
+    {
+        std::string __sColorScheme = newScheme.substr(1, newScheme.length()-2);
+
+        if (!checkColorChars(__sColorScheme))
+            schemeSetting = mColorSchemes.at("std");
+        else
+        {
+            if (__sColorScheme.find_first_not_of("#|") == std::string::npos)
+            {
+                if (__sColorScheme.find('#') != std::string::npos
+                    && schemeSetting.find('#') == std::string::npos)
+                    schemeSetting += '#';
+                else if (__sColorScheme.find('|') != std::string::npos
+                         && schemeSetting.find('|') == std::string::npos)
+                    schemeSetting += '|';
+            }
+            else
+                schemeSetting = __sColorScheme;
+        }
+    }
+    else
+    {
+        auto iter = mColorSchemes.find(newScheme);
+
+        if (iter != mColorSchemes.end())
+            schemeSetting = iter->second;
+        else if (newScheme == "real")
+            schemeSetting = "<<REALISTIC>>";
+        else
+            schemeSetting = mColorSchemes.at("std");
+    }
+
+    if (schemeSetting.length() > 32)
+        schemeSetting = mColorSchemes.at("std");
+
+    replaceAll(schemeSetting, " ", "");
+}
+
+
+/////////////////////////////////////////////////
+/// \brief Set the standard colorschemes.
+///
+/// \param scheme const std::string&
+/// \return void
+///
+/////////////////////////////////////////////////
+void PlotData::setColorScheme(const std::string& scheme)
+{
+    static std::map<std::string,std::string> mColorSchemes = getColorSchemes();
+    decodeColorScheme(scheme, stringSettings[STR_COLORSCHEME], mColorSchemes);
+
+    if (stringSettings[STR_COLORSCHEME] == "<<REALISTIC>>")
+        stringSettings[STR_COLORSCHEME] = mColorSchemes["std"];
+
+    stringSettings[STR_COLORSCHEMELIGHT] = "";
+    stringSettings[STR_COLORSCHEMEMEDIUM] = "";
+
+    for (size_t i = 0; i < stringSettings[STR_COLORSCHEME].length(); i++)
+    {
+        if (stringSettings[STR_COLORSCHEME][i] == '#' || stringSettings[STR_COLORSCHEME][i] == '|')
+        {
+            stringSettings[STR_COLORSCHEMELIGHT] += stringSettings[STR_COLORSCHEME][i];
+            stringSettings[STR_COLORSCHEMEMEDIUM] += stringSettings[STR_COLORSCHEME][i];
+            continue;
+        }
+
+        if (stringSettings[STR_COLORSCHEME][i] == '{'
+            && i+3 < stringSettings[STR_COLORSCHEME].length()
+            && stringSettings[STR_COLORSCHEME][i+3] == '}')
+        {
+            char brightness = stringSettings[STR_COLORSCHEME][i+2];
+
+            stringSettings[STR_COLORSCHEMELIGHT] += stringSettings[STR_COLORSCHEME].substr(i, 4);
+            stringSettings[STR_COLORSCHEMEMEDIUM] += stringSettings[STR_COLORSCHEME].substr(i, 4);
+
+            if (brightness >= '2' && brightness <= '8')
+            {
+                stringSettings[STR_COLORSCHEMEMEDIUM][i+2] = brightness-1;
+
+                if (brightness < '6')
+                    stringSettings[STR_COLORSCHEMELIGHT][i+2] = brightness+3;
+                else
+                    stringSettings[STR_COLORSCHEMELIGHT][i+2] = '9';
+            }
+
+            i += 3;
+            continue;
+        }
+
+        stringSettings[STR_COLORSCHEMELIGHT] += "{" + stringSettings[STR_COLORSCHEME].substr(i, 1) + "8}";
+        stringSettings[STR_COLORSCHEMEMEDIUM] += "{" + stringSettings[STR_COLORSCHEME].substr(i, 1) + "4}";
+    }
+}
+
+
+/////////////////////////////////////////////////
+/// \brief Set the background colorscheme.
+///
+/// \param scheme const std::string&
+/// \return void
+///
+/////////////////////////////////////////////////
+void PlotData::setBgColorScheme(const std::string& scheme)
+{
+    static std::map<std::string,std::string> mColorSchemes = getColorSchemes();
+    decodeColorScheme(scheme, stringSettings[STR_BACKGROUNDCOLORSCHEME], mColorSchemes);
+}
+
+
+/////////////////////////////////////////////////
 /// \brief Resets all settings to the
 /// initialisation stage.
 ///
@@ -2010,11 +2031,9 @@ void PlotData::reset()
         stringSettings[i].clear();
     }
 
-    stringSettings[STR_COLORSCHEME] = "UNC{e4}y";
-    stringSettings[STR_COLORSCHEMEMEDIUM] = "{U4}{N4}{C4}{e3}{y4}";
-    stringSettings[STR_COLORSCHEMELIGHT] = "{U8}{N8}{C8}{e7}{y8}";
+    setColorScheme(sDefaultScheme);
     stringSettings[STR_BACKGROUNDCOLORSCHEME] = "<<REALISTIC>>";
-    stringSettings[STR_COLORS] =         "rbGqmPunclRBgQMpUNCL";
+    stringSettings[STR_COLORS] =         sDefaultPalette;
     stringSettings[STR_CONTCOLORS] =     "kUHYPCQNLMhuWypcqnlm";
     stringSettings[STR_CONTGREYS] =      "kwkwkwkwkwkwkwkwkwkw";
     stringSettings[STR_POINTSTYLES] =    " + x o s . d#+#x#.#* x o s . d#+#x#.#* +";
@@ -2094,7 +2113,7 @@ void PlotData::deleteData(bool bGraphFinished /* = false*/)
     nRequestedLayers = 1;
     intSettings[INT_LEGENDSTYLE] = 0;
 
-    stringSettings[STR_COLORS] =         "rbGqmPunclRBgQMpUNCL";
+    stringSettings[STR_COLORS] =         sDefaultPalette;
     stringSettings[STR_CONTCOLORS] =     "kUHYPCQNLMhuWypcqnlm";
     stringSettings[STR_CONTGREYS] =      "kwkwkwkwkwkwkwkwkwkw";
     stringSettings[STR_POINTSTYLES] =    " + x o s . d#+#x#.#* x o s . d#+#x#.#* +";
