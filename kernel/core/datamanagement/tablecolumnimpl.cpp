@@ -27,10 +27,12 @@
 /// common type of all the values in a column.
 ///
 /// \param vVals const std::vector<std::string>&
+/// \param numFormat int&
+/// \param isForcedDateTime bool
 /// \return ConvertibleType
 ///
 /////////////////////////////////////////////////
-static ConvertibleType detectCommonType(const std::vector<std::string>& vVals, int &numFormat)
+static ConvertibleType detectCommonType(const std::vector<std::string>& vVals, int& numFormat, bool isForcedDateTime)
 {
     ConvertibleType convType = CONVTYPE_NONE;
     NumberFormatsVoter voter;
@@ -50,7 +52,7 @@ static ConvertibleType detectCommonType(const std::vector<std::string>& vVals, i
                 convType = CONVTYPE_LOGICAL;
             else if (isConvertible(vVals[i], CONVTYPE_DURATION))
                 convType = CONVTYPE_DURATION;
-            else if (isConvertible(vVals[i], CONVTYPE_DATE_TIME))
+            else if (isConvertible(vVals[i], isForcedDateTime ? CONVTYPE_DATE_TIME_FORCE : CONVTYPE_DATE_TIME))
                 convType = CONVTYPE_DATE_TIME;
             else
                 break; // category is not used, bc. that's isomorph to string
@@ -72,7 +74,8 @@ static ConvertibleType detectCommonType(const std::vector<std::string>& vVals, i
                 // Do nothing here, that's already fine, as CONVTYPE_VALUE
                 // is more general
             }
-            else if (convType == CONVTYPE_DURATION && isConvertible(vVals[i], CONVTYPE_DATE_TIME))
+            else if ((convType == CONVTYPE_DURATION && isConvertible(vVals[i], CONVTYPE_DATE_TIME))
+                     || (isForcedDateTime && convType == CONVTYPE_DATE_TIME && isConvertible(vVals[i], CONVTYPE_DATE_TIME_FORCE)))
             {
                 // CONVTYPE_DATE_TIME is more general than CONVTYPE_DURATON,
                 // therefore we use this as common type
@@ -251,7 +254,7 @@ void DateTimeColumn::set(size_t elem, const mu::Value& val)
 /////////////////////////////////////////////////
 void DateTimeColumn::setValue(size_t elem, const std::string& sValue)
 {
-    if (isConvertible(sValue, CONVTYPE_DATE_TIME))
+    if (isConvertible(sValue, CONVTYPE_DATE_TIME_FORCE))
         setValue(elem, to_double(StrToTime(sValue)));
     else
         throw SyntaxError(SyntaxError::STRING_ERROR, sValue, sValue, _lang.get("ERR_NR_3603_INCONVERTIBLE_STRING"));
@@ -1598,7 +1601,7 @@ TableColumn* StringColumn::convert(ColumnType type)
 
     // Determine first, if a conversion is possible
     int numFormat = 0;
-    ConvertibleType convType = detectCommonType(m_data, numFormat);
+    ConvertibleType convType = detectCommonType(m_data, numFormat, type == TableColumn::TYPE_DATETIME);
     ColumnType defaultNumCol = numFormat & NUM_IS_COMPLEX ? TableColumn::TYPE_VALUE_CF64 : TableColumn::TYPE_VALUE_F64;
 
     switch (type)
@@ -2208,7 +2211,7 @@ TableColumn* CategoricalColumn::convert(ColumnType type)
 
     // Determine first, if a conversion is possible
     int numFormat = 0;
-    ConvertibleType convType = detectCommonType(m_categories, numFormat);
+    ConvertibleType convType = detectCommonType(m_categories, numFormat, type == TableColumn::TYPE_DATETIME);
     ColumnType defaultNumCol = numFormat & NUM_IS_COMPLEX ? TableColumn::TYPE_VALUE_CF64 : TableColumn::TYPE_VALUE_F64;
 
     switch (type)

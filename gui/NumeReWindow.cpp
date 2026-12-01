@@ -4999,8 +4999,10 @@ void NumeReWindow::OnFileEventTimer(wxTimerEvent& event)
             wxFileName filename(modFile.filePath);
 
             // Ignore modified directories
-            if (filename.DirExists())
+            if (!filename.FileExists())
                 continue;
+
+            g_logger.info("[FILE-EVENT] Modified file " + wxToUtf8(modFile.filePath));
 
             // This event type indicate, that files might have
             // to be reloaded and that the procedure library

@@ -1279,8 +1279,8 @@ std::string FileSystem::getTokenValue(const std::string& _sToken) const
 /////////////////////////////////////////////////
 bool FileSystem::isFile(const std::string& _sPath) const
 {
-    if (fileExists(_sPath))
-        return true;
+    /*if (fileExists(_sPath))
+        return true;*/
 
     if (_sPath.rfind('.') != std::string::npos)
     {

@@ -439,9 +439,11 @@ void OptionsDialog::CreateStylePage()
     group = panel->createGroup(_guilang.get("GUI_OPTIONS_PLOTCOLORS"));
 
     panel->AddStaticText(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_PLOTCOLOR_DESC"));
+
     m_plotPalette = panel->CreateTextInput(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_PALETTE"), "");
 
     panel->AddStaticText(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_COLORSCHEME"));
+
     wxArrayString defaultSchemes;
     defaultSchemes.Add("coast");
     defaultSchemes.Add("cold");

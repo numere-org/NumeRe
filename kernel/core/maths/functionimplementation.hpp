@@ -285,7 +285,7 @@ mu::Array cast_numerical(const mu::Array& vals)
 
         if (val.isNumerical())
             ret.push_back(mu::Numerical( static_cast<T>(val.getNum().asF64()) ));
-        else if (isConvertible(val.getStr(), CONVTYPE_DATE_TIME))
+        else if (isConvertible(val.getStr(), CONVTYPE_DATE_TIME_FORCE))
             ret.push_back(mu::Numerical( static_cast<T>(to_double(StrToTime(val.getStr()))) ));
         else if (isConvertible(val.getStr(), CONVTYPE_DURATION))
             ret.push_back(mu::Numerical( static_cast<T>(parseDuration(val.getStr())) ));
@@ -321,7 +321,7 @@ mu::Array cast_numerical_cmplx(const mu::Array& vals)
 
         if (val.isNumerical())
             ret.push_back(mu::Numerical( static_cast<std::complex<T>>(val.getNum().asCF64()), castType ));
-        else if (isConvertible(val.getStr(), CONVTYPE_DATE_TIME))
+        else if (isConvertible(val.getStr(), CONVTYPE_DATE_TIME_FORCE))
             ret.push_back(mu::Numerical( static_cast<std::complex<T>>(to_double(StrToTime(val.getStr()))), castType ));
         else if (isConvertible(val.getStr(), CONVTYPE_DURATION))
             ret.push_back(mu::Numerical( static_cast<std::complex<T>>(parseDuration(val.getStr())), castType ));

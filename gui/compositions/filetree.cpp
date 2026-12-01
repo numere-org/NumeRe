@@ -17,8 +17,10 @@
 ******************************************************************************/
 
 #include "filetree.hpp"
+#include "../stringconv.hpp"
 #include "../controls/treedata.hpp"
 #include "../globals.hpp"
+#include "../../kernel/core/io/logger.hpp"
 
 
 
@@ -205,6 +207,8 @@ wxTreeItemId FileTree::findOrCreateRootNode(const wxFileName& path, int folderIm
             realRootPath = GetItemText(rootPath);
             break;
         }
+
+        rootPath = GetNextSibling(rootPath);
     }
 
     // Create or find all intermediate path elements in the current tree
@@ -216,6 +220,7 @@ wxTreeItemId FileTree::findOrCreateRootNode(const wxFileName& path, int folderIm
         if (!ItemHasChildren(item))
         {
             item = AppendItem(item, directories[i], folderImageId, -1, new FileNameTreeData(currentPath, true));
+            g_logger.info("Appended " + wxToUtf8(directories[i]));
             continue;
         }
 
@@ -233,6 +238,7 @@ wxTreeItemId FileTree::findOrCreateRootNode(const wxFileName& path, int folderIm
         {
             // This point can only be reached, if there are only folders in this branch
             item = AppendItem(item, directories[i], folderImageId, -1, new FileNameTreeData(currentPath, true));
+            g_logger.info("Appended " + wxToUtf8(directories[i]));
         }
         else if (GetItemText(child).Lower() == directories[i].Lower() && static_cast<FileNameTreeData*>(GetItemData(child))->isDir)
             item = child;
@@ -247,8 +253,12 @@ wxTreeItemId FileTree::findOrCreateRootNode(const wxFileName& path, int folderIm
             else
                 // No directory at all or first directory is lexicographically greater
                 item = PrependItem(item, directories[i], folderImageId, -1, data);
+
+            g_logger.info("Inserted " + wxToUtf8(directories[i]));
         }
     }
+
+    g_logger.info("Root node at " + wxToUtf8(GetItemText(item)));
 
     return item;
 }

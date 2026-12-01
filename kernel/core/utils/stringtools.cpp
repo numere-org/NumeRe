@@ -1030,7 +1030,7 @@ sys_time_point StrToTime(const std::string& sString)
 
 /////////////////////////////////////////////////
 /// \brief Converts a string value into a
-///mu::Value instance. Is intended for
+/// mu::Value instance. Is intended for
 /// user-supplied strings, which should not be
 /// piped through the parser.
 ///
@@ -1363,36 +1363,19 @@ std::string toUpperCase(const std::string& sLowerCase)
 }
 
 
-/////////////////////////////////////////////////
-/// \brief Static function to determine, whether
-/// the character at passed position fits the
-/// pattern needed for a date.
-///
-/// \param sStr const std::string&
-/// \param pos size_t
-/// \return bool
-///
-/////////////////////////////////////////////////
-static bool isDateTimePattern(const std::string& sStr, size_t pos)
-{
-    if (!pos || !(isdigit(sStr[pos-1]) && isdigit(sStr[pos+1])))
-        return false;
+// Strict pattern requirements
+#define EU_DATE "-?(?:10|20|30|31|[0-2][1-9])\\.(?:10|11|12|0[1-9])\\.\\d\\d(?:\\d\\d+)?"
 
-    // Scan for the following non-digit. This must be either the
-    // same separator (occuing in pairs) or a group separator
-    // between date and time
-    for (size_t i = pos+1; i < sStr.length(); i++)
-    {
-        if (!isdigit(sStr[i]))
-            return i <= pos+3 && (sStr[i] == sStr[pos] || sStr[i] == ' ' || sStr[i] == ',' || sStr[i] == '\t' || sStr[i] == 'T');
-    }
+// Is a bit weaker in the pattern requirements:
+#define FORCED_EU_DATE "-?(?:10|20|30|31|[0-2]?[1-9])\\.(?:10|11|12|0?[1-9])\\.(?:\\d\\d+)?"
 
-    // digit colon digit is unique enough
-    if (sStr[pos] == ':')
-        return true;
+#define ISO_DATE "-?\\d\\d(?:\\d\\d+)?([-/])\\d\\d?\\1\\d\\d?"
+#define ISO_TIME "\\d\\d?:\\d\\d(?::\\d\\d(?:\\.\\d+)?)?"
+#define ISO_TIMEZONE "(?:Z|[\\+-]\\d+)?"
 
-    return false;
-}
+#define NUMBER_PATTERN "(\\d{1,3}(?:[\\., ]\\d{3})*|\\.?\\d+)(?:[\\.,]\\d*)?(?:e[\\+-]?\\d+)?"
+#define COMPLEX_PART " *(i *\\* *)?(?:" NUMBER_PATTERN "|nan ?|inf ?)(i| *\\* *i)?"
+#define FULL_NUMBER "([\\+-]?" COMPLEX_PART ")?( *[\\+-]" COMPLEX_PART ")?"
 
 
 /////////////////////////////////////////////////
@@ -1407,19 +1390,28 @@ static bool isDateTimePattern(const std::string& sStr, size_t pos)
 /////////////////////////////////////////////////
 bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsVoter* voter)
 {
+    std::string sLowerStr = toLowerCase(sStr);
+
     if (type == CONVTYPE_VALUE)
     {
+        if (sLowerStr == "na"
+            || sLowerStr == "n/a"
+            || sLowerStr == "nan"
+            || sLowerStr == "inf"
+            || sLowerStr == "---")
+            return true;
+
         // Apply the simplest heuristic: mostly every numerical valid character
         // and ignore characters, which cannot represent a value by themselves
-        if (sStr.find_first_not_of(" 0123456789.,eianfEIANF+-*/\t") != std::string::npos
-            || (sStr.find_first_not_of("+-* .,\teE") == std::string::npos && sStr.find("---") == std::string::npos))
+        if (sLowerStr.find_first_not_of(" 0123456789.,eianf+-*\t") != std::string::npos
+            || sLowerStr.find_first_not_of("+-* .,\te") == std::string::npos)
             return false;
 
         // Eliminate invalid character positions
-        if (tolower(sStr.front()) == 'e'
-            || tolower(sStr.front()) == 'a'
-            || tolower(sStr.front()) == 'f'
-            || tolower(sStr.back()) == 'e')
+        if (sLowerStr.front() == 'e'
+            || sLowerStr.front() == 'a'
+            || sLowerStr.front() == 'f'
+            || sLowerStr.back() == 'e')
             return false;
 
         // NEW
@@ -1429,117 +1421,110 @@ bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsV
         // ddddiI + dddd
         // dddd + I*dddd
         // dddd + ddddiI
-        static const std::regex is_complex("([0-9\\., ]+([eE][\\+\\-]?[0-9]+)?([iI]| *\\* *I)(?![:alnum:])|([iI] *\\* *)[0-9\\., ]+([eE][\\+\\-]?[0-9]+)?)");
+        static const std::regex COMPLEX_VALUE("(" NUMBER_PATTERN "(i| *\\* *i)(?![:alnum:])|(i *\\* *)" NUMBER_PATTERN ")");
+        static const std::regex NUMBER(FULL_NUMBER);
 
-        // Regression fix introduced because NA is accepted as NaNhow to
-        for (size_t i = 0; i < sStr.length(); i++)
+        // Regression fix introduced because NA is accepted as NaN
+        if (voter)
         {
-            if (voter && (sStr[i] == ',' || sStr[i] == '.' || sStr[i] == ' ' || isdigit(sStr[i])))
+            for (size_t i = 0; i < sLowerStr.length(); i++)
             {
-                if (!inNum && sStr[i] != '0')
-                {
-                    inNum = true;
-                    voter->startParseNumber(i);
-                }
+                bool isSeparatorChar = sLowerStr[i] == ','
+                    || sLowerStr[i] == '.'
+                    || sLowerStr[i] == ' ';
 
-                if (sStr[i] == ',' || sStr[i] == '.' || sStr[i] == ' ' )
-                    voter->addSeperator(sStr[i], i);
-            }
-            else
-            {
-                if (voter && inNum)
+                if (isSeparatorChar
+                    || isdigit(sLowerStr[i]))
+                {
+                    if (!inNum && sLowerStr[i] != '0')
+                    {
+                        inNum = true;
+                        voter->startParseNumber(i);
+                    }
+
+                    if (isSeparatorChar)
+                        voter->addSeperator(sLowerStr[i], i);
+                }
+                else if (inNum)
                 {
                     voter->endParseAndVote(i-1);  // last one was one before
                     inNum = false;
 
-                    if (sStr[i] == 'i' && (i+1 >= sStr.length() || !isalpha(sStr[i+1])))
+                    if (sLowerStr[i] == 'i'
+                        && (i+1 >= sLowerStr.length() || !isalpha(sLowerStr[i+1])))
                         voter->makeComplex();
-                    else if (sStr[i] == '*'
-                             && sStr.find('I', i+1) != std::string::npos
-                             && sStr.find_first_not_of(" 0123456789.,eiEI+-*/\t", i+1) == std::string::npos)
+                    else if (sLowerStr[i] == '*'
+                             && sLowerStr.find('i', i+1) != std::string::npos
+                             && sLowerStr.find_first_not_of(" 0123456789.,eiEI+-*\t", i+1) == std::string::npos)
                         voter->makeComplex();
-                }
-
-                if (i > 0 && i+1 < sStr.length() && (sStr[i] == '-' || sStr[i] == '+'))
-                {
-                    if (tolower(sStr[i-1]) != 'e'
-                        && (isdigit(sStr[i-1]) && sStr.find_first_of("iI", i+1) == std::string::npos)
-                        && sStr[i-1] != ' ')
-                        return false;
                 }
             }
+
+            if (inNum)
+                voter->endParseAndVote(sLowerStr.length()-1);
+
+            if (!voter->isComplex() && std::regex_search(sLowerStr, COMPLEX_VALUE))
+                voter->makeComplex();
         }
 
-        if (voter && inNum)
-            voter->endParseAndVote(sStr.length()-1);
-
-        if (voter && !voter->isComplex() && std::regex_search(sStr, is_complex))
-            voter->makeComplex();
-
-        if (!sStr.length() || toLowerCase(sStr) == "nan" || sStr == "---")
-            return true;
-
         // Try to detect dates
-        return !isConvertible(sStr, CONVTYPE_DATE_TIME);
+        if (isConvertible(sStr, CONVTYPE_DATE_TIME))
+            return false;
+
+        return std::regex_match(sLowerStr, NUMBER);
     }
     else if (type == CONVTYPE_LOGICAL)
     {
         // Apply the simplest heuristic: mostly every numerical valid character
         // and ignore characters, which cannot represent a value by themselves
-        if (toLowerCase(sStr) == "true"
-            || toLowerCase(sStr) == "false"
-            || sStr == "0"
-            || sStr == "1")
+        if (sLowerStr == "true"
+            || sLowerStr == "false"
+            || sLowerStr == "0"
+            || sLowerStr == "1")
             return true;
 
         // Try to detect values
         return isConvertible(sStr, CONVTYPE_VALUE);
     }
-    else if (type == CONVTYPE_DATE_TIME)
+    else if (type == CONVTYPE_DATE_TIME || type == CONVTYPE_DATE_TIME_FORCE)
     {
         // Apply the simplest heuristic: only digits and separators
         // and ignore characters, which cannot represent a date by themselves
         // NaN is also allowed
-        if (!sStr.length() || toLowerCase(sStr) == "nan" || sStr == "---")
+        if (!sLowerStr.length() || sLowerStr == "nan" || sLowerStr == "---")
             return true;
 
-        if (sStr.find_first_not_of(" 0123456789,.:-/\tTZ") != std::string::npos
-            || sStr.find_first_not_of(" \t,.:-/TZ") == std::string::npos)
+        if (sStr.find_first_not_of(" 0123456789,.:+-/\tTZ") != std::string::npos
+            || sStr.find_first_not_of(" \t,.:+-/TZ") == std::string::npos)
             return false;
 
+        // (YY)YY-MM-DD( ,T)hh:mm(:ss(.iii))(Z+-ZZZ)
+        // Matches: (YY)YY-MM-DD, (yy)yy-m-d, (YY)YY/MM/DD, (YY)YY/M/D
+        //          hh:mm:ss, h:mm:ss, h:mm, hh:mm
+        //          hh:mm:ss.iii, h:mm:ss.iii
+        //          YYYY-MM-DDThh:mm:ss.iii(Z+-000)
+
+        static std::regex ISO_DATETIME(" *(?:" ISO_DATE ")?[ ,T]*(?:" ISO_TIME ISO_TIMEZONE ")? *");
+        static std::regex ISO_REVDATETIME(" *" ISO_TIME "[ ,]*" ISO_DATE " *");
+        static std::regex EU_DATETIME(" *(?:" EU_DATE ")?[ ,]*(?:" ISO_TIME ")?[ ,]*(?:" EU_DATE ")? *");
+        static std::regex FORCED_EU_DATETIME(" *(?:" FORCED_EU_DATE ")?[ ,]*(?:" ISO_TIME ")?[ ,]*(?:" FORCED_EU_DATE ")? *");
+
         // Try to detect dates
-        size_t pos = sStr.find_first_not_of(" \t");
+        if (type == CONVTYPE_DATE_TIME)
+            return std::regex_match(sStr, ISO_DATETIME)
+                || std::regex_match(sStr, ISO_REVDATETIME)
+                || std::regex_match(sStr, EU_DATETIME);
 
-        if (sStr.length() >= pos+3
-            && (isdigit(sStr[pos]) || (sStr[pos] == '-' && isdigit(sStr[pos+1])))) // might be negative year
-        {
-            if (sStr[pos] == '-')
-                pos++;
-
-            for (size_t i = pos; i < sStr.length()-1; i++)
-            {
-                // A date-time value may not contain single values
-                // separated by a simple whitespace
-                if (sStr[i] == ' ' || sStr[i] == '\t')
-                    return false;
-
-                // Detects these candidates:
-                // (YY)YY-MM-DD, DD.MM.YY(YY), (yy)yy-m-d, d.m.yy(yy),
-                // d.m., dd.mm., (YY)YY/MM/DD, (YY)YY/M/D,
-                // hh:mm:ss, h:mm:ss, h:mm, hh:mm
-                // hh:mm:ss:iii, h:mm:ss:iii, hh:mm:ss.iii, h:mm:ss.iii
-                // YYYY-MM-DDThh:mm:ss.iiiZ
-                if (sStr[i] == '-' || sStr[i] == '.' || sStr[i] == '/' || sStr[i] == ':')
-                    return isDateTimePattern(sStr, i);
-            }
-        }
+        return std::regex_match(sStr, ISO_DATETIME)
+            || std::regex_match(sStr, ISO_REVDATETIME)
+            || std::regex_match(sStr, FORCED_EU_DATETIME);
     }
     else if (type == CONVTYPE_DURATION)
     {
         // Apply the simplest heuristic: only digits and separators
         // and ignore characters, which cannot represent a date by themselves
         // NaN is also allowed
-        if (!sStr.length() || toLowerCase(sStr) == "nan" || sStr == "---")
+        if (!sLowerStr.length() || sLowerStr == "nan" || sLowerStr == "---")
             return true;
 
         if (sStr.find_first_not_of(" 0123456789.:-\tywkd") != std::string::npos
@@ -1547,7 +1532,7 @@ bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsV
             return false;
 
         // 56y 23wk 1d 0:00:00
-        static std::regex DURATION_PATTERN("-?(\\d+y )?(\\d+wk )?(\\dd )?\\d+:\\d\\d(:\\d\\d)?(\\.\\d+)?");
+        static std::regex DURATION_PATTERN(" *-?(\\d+y )?(\\d+wk )?(\\d+d )?\\d+:\\d\\d(:\\d\\d)?(\\.\\d+)? *");
         return std::regex_match(sStr, DURATION_PATTERN);
     }
 

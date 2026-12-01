@@ -4859,7 +4859,7 @@ mu::Array timfnc_datetime(const mu::Array& val)
     {
         if (val.get(i).isString())
         {
-            if (isConvertible(val.get(i).getStr(), CONVTYPE_DATE_TIME))
+            if (isConvertible(val.get(i).getStr(), CONVTYPE_DATE_TIME_FORCE))
                 ret.push_back(mu::Value(StrToTime(val.get(i).getStr())));
             else
                 ret.push_back(mu::Value(NAN));

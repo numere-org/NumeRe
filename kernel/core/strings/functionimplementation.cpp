@@ -1211,7 +1211,7 @@ mu::Array strfnc_to_time(const mu::Array& a1, const mu::Array& a2)
     {
         std::string sTime = a2View.get(i).getStr() + " ";
 
-        if (!a1View.get(i).getStr().length() && isConvertible(sTime, CONVTYPE_DATE_TIME))
+        if (!a1View.get(i).getStr().length() && isConvertible(sTime, CONVTYPE_DATE_TIME_FORCE))
         {
             ret.emplace_back(StrToTime(sTime));
             continue;

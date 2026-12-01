@@ -33,3 +33,4 @@ New	DictStructs do now provide TOML import and export functionalities.
 New	DictStructs do now provide YAML import and export functionalities.
 Cleaned	The file tree in the left sidebar does now refresh more seldom and updates are reflected directly (may take a few seconds, if there a lot of them).
 Added	It is now possible to define a default colour palette and a default colour scheme in the settings dialog.
+Fixed	The date-time detection during autoconversion of values was improved so that version numbers looking similar to european dates are less likely to get converted accidentially. This comes at the cost of a little bit of performance loss. For explicit conversions, more date-time patterns are accepted.
