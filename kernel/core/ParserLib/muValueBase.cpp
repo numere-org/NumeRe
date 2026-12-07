@@ -237,7 +237,7 @@ namespace mu
     /////////////////////////////////////////////////
     bool BaseValue::operator==(const BaseValue& other) const
     {
-        return getType() == other.getType();
+        return isValid() && other.isValid() && getType() == other.getType();
     }
 
 
@@ -290,7 +290,7 @@ namespace mu
     /////////////////////////////////////////////////
     bool BaseValue::operator>(const BaseValue& other) const
     {
-        return !operator<(other) && !operator==(other);
+        return isValid() && other.isValid() && !operator<(other) && !operator==(other);
     }
 
 
@@ -303,7 +303,7 @@ namespace mu
     /////////////////////////////////////////////////
     bool BaseValue::operator>=(const BaseValue& other) const
     {
-        return !operator<(other);
+        return isValid() && other.isValid() && !operator<(other);
     }
 
 

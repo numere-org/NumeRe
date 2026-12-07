@@ -239,7 +239,7 @@ void TableViewer::layoutGrid()
             }
         }
 
-        if (GetRows() <= 1000)
+        if (GetRows() * GetCols() <= 10000)
             AutoSize();
     }
 

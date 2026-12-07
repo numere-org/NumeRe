@@ -1480,8 +1480,17 @@ void Table::insertCopiedView(NumeRe::TableView _table, const VectorIndex& rows, 
                 else if (tabCol->m_type != sheet.m_columns[cols[j]]->m_type)
                 {
                     // Convert the column if the type does not fit
-                    sheet.m_columns[cols[j]].reset(sheet.m_columns[cols[j]]->convert(TableColumn::TYPE_STRING));
-                    sheet.m_columns[cols[j]]->insert(rows, tabCol->convert(TableColumn::TYPE_STRING));
+                    TableColumn* converted = sheet.m_columns[cols[j]]->convert(TableColumn::TYPE_STRING);
+
+                    if (converted && converted != sheet.m_columns[cols[j]].get())
+                        sheet.m_columns[cols[j]].reset(converted);
+
+                    TblColPtr col(tabCol->convert(TableColumn::TYPE_STRING));
+                    sheet.m_columns[cols[j]]->insert(rows, col.get());
+
+                    if (col.get() == tabCol)
+                        col.release();
+
                     continue;
                 }
 
@@ -1506,7 +1515,12 @@ void Table::insertCopiedView(NumeRe::TableView _table, const VectorIndex& rows, 
                     sheet.m_columns[cols[j]]->m_sHeadLine = TableColumn::getDefaultColumnHead(cols[j]);
                 }
                 else
-                    sheet.m_columns[cols[j]].reset(sheet.m_columns[cols[j]]->convert(TableColumn::TYPE_STRING));
+                {
+                    TableColumn* converted = sheet.m_columns[cols[j]]->convert(TableColumn::TYPE_STRING);
+
+                    if (converted && converted != sheet.m_columns[cols[j]].get())
+                        sheet.m_columns[cols[j]].reset(converted);
+                }
 
                 // There's no easier way to store the result because the
                 // table does not return rows as vectors
@@ -2089,6 +2103,94 @@ bool Table::replaceVals(const VectorIndex& _vCols, size_t atSheet, const mu::Arr
     }
 
     return success;
+}
+
+
+/////////////////////////////////////////////////
+/// \brief Statck two table sheets with an
+/// identical schema in the selected columns on
+/// top of each other.
+///
+/// \param other const Table&
+/// \param _idx const Indices&
+/// \param selectedCols const VectorIndex&
+/// \param inSheet size_t
+/// \return bool
+///
+/////////////////////////////////////////////////
+bool Table::stack(const Table& other, const Indices& _idx, const VectorIndex& selectedCols, size_t inSheet)
+{
+    if (inSheet >= m_data.sheets() || _idx.layer.front() >= (int)other.m_data.sheets())
+        return false;
+
+    const TableSheet& sourceSheet = other.m_data[_idx.layer.front()];
+    TableSheet& targetSheet = m_data[inSheet];
+
+    selectedCols.setOpenEndIndex(targetSheet.cols()-1);
+    std::vector<int> sourceColumnMap;
+    _idx.col.setOpenEndIndex(sourceSheet.cols()-1);
+    _idx.row.setOpenEndIndex(sourceSheet.rows()-1);
+
+    if (!selectedCols.size())
+        return false;
+
+    size_t startRow = targetSheet.rows();
+
+    // Before stacking, we want to ensure that all columns have a corresponding
+    // column in the other table so that the stacking is unique.
+    for (int targetCol : selectedCols)
+    {
+        if (!targetSheet.isValidColumn(targetCol))
+        {
+            sourceColumnMap.push_back(-1);
+            continue;
+        }
+
+        const std::string& colName = targetSheet[targetCol]->m_sHeadLine;
+        TableColumn::ColumnType colType = targetSheet[targetCol]->m_type;
+        bool found = false;
+
+        for (int sourceCol : _idx.col)
+        {
+            if (!sourceSheet.isValidColumn(sourceCol))
+                continue;
+
+            if (sourceSheet[sourceCol]->m_sHeadLine == colName
+                && sourceSheet[sourceCol]->m_type == colType)
+            {
+                if (std::find(sourceColumnMap.begin(), sourceColumnMap.end(), sourceCol) == sourceColumnMap.end())
+                {
+                    sourceColumnMap.push_back(sourceCol);
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        // If we do not find a corresponding column, abort and return false
+        if (!found)
+            return false;
+    }
+
+    if (*std::max_element(sourceColumnMap.begin(), sourceColumnMap.end()) < 0)
+        return false;
+
+    // Perform the actual stacking
+    for (size_t i = 0; i < selectedCols.size(); i++)
+    {
+        int targetCol = selectedCols[i];
+
+        if (!targetSheet.isValidColumn(targetCol))
+            continue;
+
+        TblColPtr copied(sourceSheet[sourceColumnMap[i]]->copy(_idx.row));
+        targetSheet[targetCol]->insert(VectorIndex(startRow, VectorIndex::OPEN_END), copied.get());
+    }
+
+    // Ensure that the target sheet re-calculates its rows.
+    targetSheet.m_calculatedRows = 0;
+    m_meta.modify();
+    return true;
 }
 
 

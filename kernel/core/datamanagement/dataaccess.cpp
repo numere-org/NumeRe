@@ -811,6 +811,29 @@ static void resolveTables(std::string& sLine, mu::Parser& _parser, MemoryManager
     // Try to find every cache and handle its contents
     if (_data.containsTables(sLine))
     {
+        // Resolve table methods before the complete resolution
+        // (some methods need to have the complete tables at hand)
+        for (auto iter = _data.getTableMap().begin(); iter != _data.getTableMap().end(); iter++)
+        {
+            size_t nPos = 0;
+
+            // handle MAF methods. sEntity already has "(" at its back
+            while ((nPos = sLine.find(iter->first + "().", nPos)) != std::string::npos)
+            {
+                if (isInQuotes(sLine, nPos, true)
+                    || (nPos && (!isDelimiter(sLine[nPos - 1]) || sLine[nPos - 1] == '~')))
+                {
+                    nPos++;
+                    continue;
+                }
+
+                handleMafDataAccess(sLine,
+                                    getMafAccessString(sLine, iter->first+"("),
+                                    _parser,
+                                    _data);
+            }
+        }
+
         for (auto iter = _data.getTableMap().begin(); iter != _data.getTableMap().end(); iter++)
         {
             if (sLine.find((iter->first) + "(") != std::string::npos)
@@ -841,33 +864,12 @@ void replaceDataEntities(std::string& sLine, const std::string& sEntity, MemoryM
 {
     size_t nPos = 0;
 
-    // handle MAF methods. sEntity already has "(" at its back
-    while ((nPos = sLine.find(sEntity + ").", nPos)) != std::string::npos)
-    {
-        if (isInQuotes(sLine, nPos, true) || (nPos && (!isDelimiter(sLine[nPos - 1]) || sLine[nPos - 1] == '~')))
-        {
-            nPos++;
-            continue;
-        }
-
-        handleMafDataAccess(sLine, getMafAccessString(sLine, sEntity), _parser, _data);
-    }
-
-    nPos = 0;
-
-    if (sLine.find(sEntity) == std::string::npos)
-        return;
-
-    nPos = 0;
-
     // Replace all remaining occurences with actual vectors
-    do
+    while ((nPos = sLine.find(sEntity, nPos)) != std::string::npos)
     {
-        // Locate the next entity occurence
-        nPos = sLine.find(sEntity, nPos);
-
         // Ensure that this is delimited occurence
-        if (nPos && ((!isDelimiter(sLine[nPos - 1]) || sLine[nPos - 1] == '~') || isInQuotes(sLine, nPos, true)))
+        if (nPos && ((!isDelimiter(sLine[nPos - 1]) || sLine[nPos - 1] == '~')
+                     || isInQuotes(sLine, nPos, true)))
         {
             nPos++;
             continue;
@@ -878,9 +880,13 @@ void replaceDataEntities(std::string& sLine, const std::string& sEntity, MemoryM
         sEntityOccurence = sEntityOccurence.subview(0, getMatchingParenthesis(sEntityOccurence) + 1);
 
         // Decode and replace the current detected data entity access
-        replaceSingleAccess(sLine, sEntityOccurence.to_string(), DataAccessParser(sEntityOccurence, false), _data, _parser, options);
+        replaceSingleAccess(sLine,
+                            sEntityOccurence.to_string(),
+                            DataAccessParser(sEntityOccurence, false),
+                            _data,
+                            _parser,
+                            options);
     }
-    while (sLine.find(sEntity, nPos) != std::string::npos);
 }
 
 
@@ -2758,9 +2764,69 @@ static std::string tableMethod_reorderSheets(const std::string& sTableName, std:
 
 
 /////////////////////////////////////////////////
+/// \brief Realizes the "stack()" method.
+///
+/// \param sTableName const std::string&
+/// \param sMethodArguments std::string
+/// \param sResultVectorName const std::string&
+/// \return std::string
+///
+/////////////////////////////////////////////////
+static std::string tableMethod_stack(const std::string& sTableName, std::string sMethodArguments, const std::string& sResultVectorName)
+{
+    NumeReKernel* _kernel = NumeReKernel::getInstance();
+    MemoryManager& _mem = _kernel->getMemoryManager();
+    VectorIndex selectedCols(0, VectorIndex::OPEN_END);
+    VectorIndex sheets(0);
+
+    int nResults = 0;
+    // TAB().stack(TAB(), {subset}={})
+    std::string sStackingTable = getNextArgument(sMethodArguments, true);
+
+    if (!sStackingTable.length() || !_mem.isTable(sStackingTable))
+        throw SyntaxError(SyntaxError::TABLE_DOESNT_EXIST, sTableName + "().stack(" + sStackingTable + ")", sStackingTable, sStackingTable);
+
+    DataAccessParser access(sStackingTable, false);
+    access.evalIndices(true);
+
+    if (sMethodArguments.length())
+    {
+        getDataElements(sMethodArguments,
+                        _kernel->getParser(),
+                        _mem);
+        _kernel->getParser().SetExpr(sMethodArguments);
+        const mu::StackItem* v = _kernel->getParser().Eval(nResults);
+        selectedCols = _mem.arrayToIndex(v[0].get(), sTableName, 0);
+
+        if (nResults > 1)
+            sheets = _kernel->getMemoryManager().arrayToSheetIndex(v[1].get(), sTableName);
+    }
+
+    _kernel->getParser().SetInternalVar(sResultVectorName,
+                                        mu::Value(_mem.getTable(sTableName).stack(_mem.getTable(access.getDataObject()),
+                                                                                  access.getIndices(),
+                                                                                  selectedCols,
+                                                                                  sheets[0])));
+    return sResultVectorName;
+}
+
+
+/////////////////////////////////////////////////
 /// \brief Typedef for a table method
 /////////////////////////////////////////////////
-typedef std::string (*TableMethod)(const std::string&, std::string, const std::string&);
+typedef std::string (*TableMethodImpl)(const std::string&, std::string, const std::string&);
+
+struct TableMethod
+{
+    TableMethodImpl impl;
+    bool wantsTables;
+
+    TableMethod(TableMethodImpl method = nullptr, bool _wantsTables = false)
+        : impl(method), wantsTables(_wantsTables)
+    {
+        //
+    }
+};
 
 
 /////////////////////////////////////////////////
@@ -2808,6 +2874,7 @@ static std::map<std::string, TableMethod> getInplaceTableMethods()
     mTableMethods["setunit"] = tableMethod_setunit;
     mTableMethods["toSIunits"] = tableMethod_toSiUnits;
     mTableMethods["inSIunits"] = tableMethod_asSiUnits;
+    mTableMethods["stack"] = TableMethod(tableMethod_stack, true);
 
     return mTableMethods;
 }
@@ -2954,18 +3021,24 @@ static std::pair<std::string, bool> createMafVectorName(std::string sAccessStrin
 
     for (auto& method : mMethods)
     {
-        if (sAccessString.compare(0, sTableName.length() + method.first.length() + 4, sTableName + "()." + method.first + "(") == 0)
+        if (sAccessString.compare(0,
+                                  sTableName.length() + method.first.length() + 4,
+                                  sTableName + "()." + method.first + "(") == 0)
         {
             std::string sMethodArguments = sAccessString.substr(sTableName.length() + method.first.length() + 3);
             sMethodArguments.erase(getMatchingParenthesis(sMethodArguments) + 1);
             sMethodArguments = sMethodArguments.substr(1, sMethodArguments.length() - 2);
 
             // Might be necessary to resolve the contents of columns and conversions
-            getDataElements(sMethodArguments,
-                            _parser,
-                            _data);
+            if (!method.second.wantsTables)
+                getDataElements(sMethodArguments,
+                                _parser,
+                                _data);
 
-            return std::make_pair(method.second(sTableName, sMethodArguments, sResultVectorName), true);
+            return std::make_pair(method.second.impl(sTableName,
+                                                     sMethodArguments,
+                                                     sResultVectorName),
+                                  true);
         }
     }
 

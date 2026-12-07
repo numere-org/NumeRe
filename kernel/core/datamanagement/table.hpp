@@ -239,6 +239,7 @@ class Table
         bool reorderRows(const VectorIndex& _vRows, size_t atSheet, const VectorIndex& _vNewOrder);
         bool reorderSheets(const VectorIndex& _vSheets, const VectorIndex& _vNewOrder);
         bool replaceVals(const VectorIndex& _vCols, size_t atSheet, const mu::Array& _oldVals, const mu::Array& _newVals, bool enableRegEx);
+        bool stack(const Table& other, const Indices& _idx, const VectorIndex& selectedCols, size_t inSheet);
 
         std::pair<double, double> minmax() const;
 

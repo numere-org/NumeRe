@@ -87,10 +87,12 @@ struct StatsLogic
                 m_val += (newVal - m_compval)*conj(newVal - m_compval)*(newVal - m_compval)*conj(newVal - m_compval);
                 return;
             case OPERATION_MAX:
-                m_val = (bool(m_val != m_val) || bool(mu::Value(newVal.getNum()) > m_val)) ? mu::Value(newVal.getNum()) : m_val;
+                if (!m_val.isValid() || newVal.getNum() > m_val.getNum())
+                    m_val = newVal.getNum();
                 return;
             case OPERATION_MIN:
-                m_val = (bool(m_val != m_val) || bool(mu::Value(newVal.getNum()) < m_val)) ? mu::Value(newVal.getNum()) : m_val;
+                if (!m_val.isValid() || newVal.getNum() < m_val.getNum())
+                    m_val = newVal.getNum();
                 return;
             case OPERATION_NUM:
                 m_val += 1.0;

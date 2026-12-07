@@ -891,8 +891,6 @@ sys_time_point StrToTime(const std::string& sString)
     {
         std::vector<std::string> toks = split(sString, ':');
 
-        bool isFirst = sString.find(':') < 3 + pos;
-
         for (size_t i = 0; i < toks.size(); i++)
         {
             // Catch milliseconds written as s.i or ss.iii
@@ -908,10 +906,7 @@ sys_time_point StrToTime(const std::string& sString)
             // Remove leading of trailing non-time characters
             if (toks[i].find_first_not_of(DIGITS) != std::string::npos)
             {
-                if ((isFirst && i+1 != toks.size()) || (!isFirst && i))
-                    break;
-
-                if (isFirst)
+                if (i)
                     toks[i].erase(toks[i].find_first_not_of(DIGITS));
                 else
                     toks[i].erase(0, toks[i].find_last_not_of(DIGITS)+1);
@@ -976,21 +971,14 @@ sys_time_point StrToTime(const std::string& sString)
     if (format & TD_YYMMDD)
     {
         std::vector<std::string> toks;
-        bool isFirst;
         date::year y(0);
         date::month m(0);
         date::day d(0);
 
         if (format & TD_SEP_MINUS)
-        {
             toks = split(sString, '-');
-            isFirst = sString.find('-') == sString.find_first_not_of(DIGITS, pos);
-        }
         else
-        {
             toks = split(sString, '/');
-            isFirst = sString.find('/') == sString.find_first_not_of(DIGITS_MINUS, pos);
-        }
 
         for (size_t i = 0; i < toks.size(); i++)
         {
@@ -999,10 +987,7 @@ sys_time_point StrToTime(const std::string& sString)
             // Remove leading or trailing non-date chars
             if (toks[i].find_first_not_of(DIGITS_MINUS) != std::string::npos)
             {
-                if ((isFirst && i+1 != toks.size()) || (!isFirst && i))
-                    break;
-
-                if (isFirst)
+                if (i)
                     toks[i].erase(toks[i].find_first_not_of(DIGITS_MINUS));
                 else
                     toks[i].erase(0, toks[i].find_last_not_of(DIGITS_MINUS)+1);
@@ -1371,7 +1356,7 @@ std::string toUpperCase(const std::string& sLowerCase)
 
 #define ISO_DATE "-?\\d\\d(?:\\d\\d+)?([-/])\\d\\d?\\1\\d\\d?"
 #define ISO_TIME "\\d\\d?:\\d\\d(?::\\d\\d(?:\\.\\d+)?)?"
-#define ISO_TIMEZONE "(?:Z|[\\+-]\\d+)?"
+#define ISO_TIMEZONE "(?:Z| *[\\+-]\\d\\d(:?\\d\\d)?)?"
 
 #define NUMBER_PATTERN "(\\d{1,3}(?:[\\., ]\\d{3})*|\\.?\\d+)(?:[\\.,]\\d*)?(?:e[\\+-]?\\d+)?"
 #define COMPLEX_PART " *(i *\\* *)?(?:" NUMBER_PATTERN "|nan ?|inf ?)(i| *\\* *i)?"
@@ -1421,8 +1406,10 @@ bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsV
         // ddddiI + dddd
         // dddd + I*dddd
         // dddd + ddddiI
-        static const std::regex COMPLEX_VALUE("(" NUMBER_PATTERN "(i| *\\* *i)(?![:alnum:])|(i *\\* *)" NUMBER_PATTERN ")");
-        static const std::regex NUMBER(FULL_NUMBER);
+        static const std::regex COMPLEX_VALUE("(" NUMBER_PATTERN "(i| *\\* *i)(?![:alnum:])|(i *\\* *)" NUMBER_PATTERN ")",
+                                              std::regex_constants::optimize);
+        static const std::regex NUMBER(FULL_NUMBER,
+                                       std::regex_constants::optimize);
 
         // Regression fix introduced because NA is accepted as NaN
         if (voter)
@@ -1504,10 +1491,14 @@ bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsV
         //          hh:mm:ss.iii, h:mm:ss.iii
         //          YYYY-MM-DDThh:mm:ss.iii(Z+-000)
 
-        static std::regex ISO_DATETIME(" *(?:" ISO_DATE ")?[ ,T]*(?:" ISO_TIME ISO_TIMEZONE ")? *");
-        static std::regex ISO_REVDATETIME(" *" ISO_TIME "[ ,]*" ISO_DATE " *");
-        static std::regex EU_DATETIME(" *(?:" EU_DATE ")?[ ,]*(?:" ISO_TIME ")?[ ,]*(?:" EU_DATE ")? *");
-        static std::regex FORCED_EU_DATETIME(" *(?:" FORCED_EU_DATE ")?[ ,]*(?:" ISO_TIME ")?[ ,]*(?:" FORCED_EU_DATE ")? *");
+        static std::regex ISO_DATETIME(" *(?:" ISO_DATE ")?[ ,T]*(?:" ISO_TIME ISO_TIMEZONE ")? *",
+                                       std::regex_constants::optimize);
+        static std::regex ISO_REVDATETIME(" *" ISO_TIME "[ ,]*" ISO_DATE " *",
+                                          std::regex_constants::optimize);
+        static std::regex EU_DATETIME(" *(?:" EU_DATE ")?[ ,]*(?:" ISO_TIME ")?[ ,]*(?:" EU_DATE ")? *",
+                                      std::regex_constants::optimize);
+        static std::regex FORCED_EU_DATETIME(" *(?:" FORCED_EU_DATE ")?[ ,]*(?:" ISO_TIME ")?[ ,]*(?:" FORCED_EU_DATE ")? *",
+                                             std::regex_constants::optimize);
 
         // Try to detect dates
         if (type == CONVTYPE_DATE_TIME)
@@ -1532,7 +1523,8 @@ bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsV
             return false;
 
         // 56y 23wk 1d 0:00:00
-        static std::regex DURATION_PATTERN(" *-?(\\d+y )?(\\d+wk )?(\\d+d )?\\d+:\\d\\d(:\\d\\d)?(\\.\\d+)? *");
+        static std::regex DURATION_PATTERN(" *-?(\\d+y )?(\\d+wk )?(\\d+d )?\\d+:\\d\\d(:\\d\\d)?(\\.\\d+)? *",
+                                           std::regex_constants::optimize);
         return std::regex_match(sStr, DURATION_PATTERN);
     }
 
@@ -1683,7 +1675,8 @@ static int isTimePattern(const std::string& sStr, size_t i)
 /////////////////////////////////////////////////
 int detectTimeDateFormat(const std::string& sStr)
 {
-    if (sStr.find_first_not_of(" 0123456789,.:-/\tTZ") != std::string::npos || sStr.find_first_not_of(" \t") == std::string::npos)
+    if (sStr.find_first_not_of(" 0123456789,.:+-/\tTZ") != std::string::npos
+        || sStr.find_first_not_of(" \t") == std::string::npos)
         return TD_NONE;
 
     // Try to detect dates
@@ -1711,8 +1704,7 @@ int detectTimeDateFormat(const std::string& sStr)
     // If we have the dashed american theme and T and Z,
     // then we have a full UTC time stamp
     if (format & (TD_YYMMDD | TD_HHMMSS | TD_SEP_COLON | TD_SEP_MINUS)
-        && sStr.find('T') != std::string::npos
-        && sStr.find('Z') != std::string::npos)
+        && sStr.find('T') != std::string::npos)
         format |= TD_UTC;
 
     return format;
