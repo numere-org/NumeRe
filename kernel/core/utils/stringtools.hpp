@@ -524,6 +524,8 @@ std::string resolveEscapes(std::string sStr);
 
 std::string toLowerCase(const std::string& sUpperCase);
 std::string toUpperCase(const std::string& sLowerCase);
+std::string toLowerCaseAnsi(const std::string& sUpperCase);
+std::string toUpperCaseAnsi(const std::string& sLowerCase);
 int StrToInt(const std::string&);
 double StrToDb(const std::string&);
 double StrToLogical(const std::string&);

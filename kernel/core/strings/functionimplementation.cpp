@@ -2043,7 +2043,7 @@ static int64_t convertBaseToDecimal(StringView value, NumberBase base)
     }
     else if (base == LOG)
     {
-        if (toLowerCase(value.to_string()) == "true" || value == "1")
+        if (toLowerCaseAnsi(value.to_string()) == "true" || value == "1")
             return 1LL;
 
         return 0LL;

@@ -1518,9 +1518,12 @@ int StringColumn::compare(int i, int j, bool caseinsensitive) const
 
     if (caseinsensitive)
     {
-        if (toLowerCase(m_data[i]) == toLowerCase(m_data[j]))
+        std::string sLoweri = toLowerCase(m_data[i]);
+        std::string sLowerj = toLowerCase(m_data[j]);
+
+        if (sLoweri == sLowerj)
             return 0;
-        else if (toLowerCase(m_data[i]) < toLowerCase(m_data[j]))
+        else if (sLoweri < sLowerj)
             return -1;
     }
     else
@@ -1726,17 +1729,19 @@ TableColumn* StringColumn::convert(ColumnType type)
 
     for (size_t i = 0; i < m_data.size(); i++)
     {
-        if (!m_data[i].length() || toLowerCase(m_data[i]) == "nan" || m_data[i] == "---")
+        std::string sLower = toLowerCaseAnsi(m_data[i]);
+
+        if (!m_data[i].length() || sLower == "nan" || m_data[i] == "---")
             col->setValue(i, NAN);
-        else if (toLowerCase(m_data[i]) == "inf")
+        else if (sLower == "inf")
             col->setValue(i, INFINITY);
-        else if (toLowerCase(m_data[i]) == "-inf")
+        else if (sLower == "-inf")
             col->setValue(i, -INFINITY);
         else if (convType == CONVTYPE_VALUE)
         {
             std::string strval = m_data[i];
             strChangeNumberFormat(strval, numFormat);
-            col->setValue(i, !isConvertible(strval, CONVTYPE_VALUE)
+            col->setValue(i, sLower == "true" || sLower == "false"
                              ? StrToLogical(strval)
                              : StrToCmplx(strval));
         }
@@ -2128,9 +2133,12 @@ int CategoricalColumn::compare(int i, int j, bool caseinsensitive) const
 
     if (caseinsensitive)
     {
-        if (toLowerCase(m_categories[m_data[i]]) == toLowerCase(m_categories[m_data[j]]))
+        std::string sLoweri = toLowerCase(m_categories[m_data[i]]);
+        std::string sLowerj = toLowerCase(m_categories[m_data[j]]);
+
+        if (sLoweri == sLowerj)
             return 0;
-        else if (toLowerCase(m_categories[m_data[i]]) < toLowerCase(m_categories[m_data[j]]))
+        else if (sLoweri < sLowerj)
             return -1;
     }
     else
@@ -2285,11 +2293,11 @@ TableColumn* CategoricalColumn::convert(ColumnType type)
 
     for (size_t i = 0; i < m_data.size(); i++)
     {
-        if (m_data[i] == CATEGORICAL_NAN || toLowerCase(m_categories[m_data[i]]) == "nan" || m_categories[m_data[i]] == "---")
+        if (m_data[i] == CATEGORICAL_NAN || toLowerCaseAnsi(m_categories[m_data[i]]) == "nan" || m_categories[m_data[i]] == "---")
             col->setValue(i, NAN);
-        else if (toLowerCase(m_categories[m_data[i]]) == "inf")
+        else if (toLowerCaseAnsi(m_categories[m_data[i]]) == "inf")
             col->setValue(i, INFINITY);
-        else if (toLowerCase(m_categories[m_data[i]]) == "-inf")
+        else if (toLowerCaseAnsi(m_categories[m_data[i]]) == "-inf")
             col->setValue(i, -INFINITY);
         else if (convType == CONVTYPE_VALUE)
         {

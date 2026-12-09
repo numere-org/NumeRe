@@ -684,11 +684,12 @@ bool Table::shrink(const VectorIndex& _vCol, const VectorIndex& _vSheets)
 /////////////////////////////////////////////////
 void Table::convert()
 {
-    #pragma omp parallel for
+    #pragma omp parallel for if (m_data.sheets() > 2)
     for (size_t k = 0; k < m_data.sheets(); k++)
     {
         TableSheet& sheet = m_data.getSheet(k);
 
+        #pragma omp parallel for if (m_data.sheets() <= 2)
         for (size_t i = 0; i < sheet.cols(); i++)
         {
             if (sheet.isValidColumn(i) && sheet.m_columns[i]->m_type == TableColumn::TYPE_STRING)
@@ -2230,7 +2231,7 @@ bool Table::save(string _sFileName, const string& sTableName, unsigned short nPr
     // If the file type is a NumeRe data file, then
     // we can also set the comment associated with
     // this memory page
-    if (file->getExtension() == "ndat" || toLowerCase(sExt) == "ndat")
+    if (file->getExtension() == "ndat" || toLowerCaseAnsi(sExt) == "ndat")
         static_cast<NumeRe::NumeReDataFile*>(file)->setComment(m_meta.comment);
 
     // Try to write the data to the file. This might

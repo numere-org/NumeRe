@@ -38,6 +38,8 @@
 
 #define STATUSBAR_PRECISION 5
 #define MAXIMAL_RENDERING_SIZE 5000
+#define DEFAULT_COL_SIZE 95
+#define DEFAULT_ROW_HEIGHT 24
 
 
 class AutoConvTable : public wxGridStringTable
@@ -116,8 +118,8 @@ TableViewer::TableViewer(wxWindow* parent, wxWindowID id, wxStatusBar* statusbar
     SetDefaultCellAlignment(wxALIGN_RIGHT, wxALIGN_CENTER);
     SetDefaultRenderer(new AdvStringCellRenderer);
     EnableGridLines(NumeReKernel::getInstance()->getSettings().getSetting(SETTING_B_SHOWGRIDLINES).active());
-    SetDefaultRowSize(24);
-    SetDefaultColSize(95);
+    SetDefaultRowSize(DEFAULT_ROW_HEIGHT);
+    SetDefaultColSize(DEFAULT_COL_SIZE);
 
     // Prepare the context menu
     wxMenu* columnMenu = new wxMenu();
@@ -171,6 +173,7 @@ void TableViewer::layoutGrid()
     if (isGridNumeReTable)
     {
         GridNumeReTable* gridtab = static_cast<GridNumeReTable*>(GetTable());
+        bool useHeadsAsLabels = NumeReKernel::getInstance()->getSettings().getSetting(SETTING_B_HEADSASLABELS).active();
         m_currentColTypes = gridtab->getColumnTypes();
 
         for (int j = 0; j < GetNumberCols(); j++)
@@ -211,11 +214,17 @@ void TableViewer::layoutGrid()
                     SetColSize(j, 135);
                     SetColMinimalWidth(j, 135);
                 }
-
-                if (m_currentColTypes[j] == TableColumn::TYPE_DURATION)
+                else if (m_currentColTypes[j] == TableColumn::TYPE_DURATION)
                 {
                     SetColSize(j, 140);
                     SetColMinimalWidth(j, 140);
+                }
+                else if (useHeadsAsLabels)
+                {
+                    AutoSizeColLabelSize(j);
+
+                    if (GetColSize(j) < DEFAULT_COL_SIZE)
+                        SetColSize(j, DEFAULT_COL_SIZE);
                 }
             }
         }
@@ -1842,7 +1851,8 @@ void TableViewer::replaceTabSign(wxString& text)
 void TableViewer::createZeroElementTable()
 {
     SetTable(new GridNumeReTable(NumeRe::TableView(1, 1, 1), 0,
-                                 NumeReKernel::getInstance()->getSettings().getSetting(SETTING_B_SHOWQMARKS).active()), true);
+                                 NumeReKernel::getInstance()->getSettings().getSetting(SETTING_B_SHOWQMARKS).active(),
+                                 NumeReKernel::getInstance()->getSettings().getSetting(SETTING_B_HEADSASLABELS).active()), true);
 
     isGridNumeReTable = true;
     nFirstNumRow = 1;
@@ -2056,7 +2066,8 @@ void TableViewer::SetData(NumeRe::TableView& _table, size_t sheet, const std::st
     m_refSheet = sheet;
     nFirstNumRow = _table.getHeadCount(sheet);
     SetTable(new GridNumeReTable(_table, sheet,
-                                 NumeReKernel::getInstance()->getSettings().getSetting(SETTING_B_SHOWQMARKS).active()), true);
+                                 NumeReKernel::getInstance()->getSettings().getSetting(SETTING_B_SHOWQMARKS).active(),
+                                 NumeReKernel::getInstance()->getSettings().getSetting(SETTING_B_HEADSASLABELS).active()), true);
     isGridNumeReTable = true;
     layoutGrid();
 

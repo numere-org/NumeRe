@@ -36,3 +36,5 @@ Added	It is now possible to define a default colour palette and a default colour
 Fixed	The date-time detection during autoconversion of values was improved so that version numbers looking similar to european dates are less likely to get converted accidentially. This comes at the cost of a little bit of performance loss. For explicit conversions, more date-time patterns are accepted.
 Fixed	Relational comparisons with NaN do now work as indented.
 New	The table method "TAB().stack()" can be used to stack multiple tables on top of each other respecting their column schema.
+Cleaned	Data imports involving column conversions (e.g. CSV) are now a lot faster.
+Applied	One can now show the column names instead of the column number in the data viewer.

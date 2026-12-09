@@ -38,6 +38,7 @@ class GridNumeReTable : public wxGridTableBase
         std::complex<double> cmplx;
         mu::Value value;
         bool m_showQMarks;
+        bool m_headsAsLabels;
         std::map<int,wxString> m_customColLabels;
         VectorIndex m_sortIndex;
         int m_numHeadLines;
@@ -48,7 +49,7 @@ class GridNumeReTable : public wxGridTableBase
     public:
         GridNumeReTable();
         GridNumeReTable(int numRows, int numCols);
-        GridNumeReTable(const NumeRe::TableView& _extTable, size_t sheet, bool showQMarks);
+        GridNumeReTable(const NumeRe::TableView& _extTable, size_t sheet, bool showQMarks, bool useHeadsAsLabels);
         virtual ~GridNumeReTable() {}
 
         NumeRe::TableView getTable()
@@ -93,6 +94,7 @@ class GridNumeReTable : public wxGridTableBase
         std::vector<std::string> getCategories(int col) const;
 
         void enableQuotationMarks(bool enable = true);
+        void enableHeadsAsLabels(bool enable = true);
 
         void sortCol(int col, bool ascending);
         bool isSorted() const;

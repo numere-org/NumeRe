@@ -173,6 +173,7 @@ class OptionsDialog: public wxDialog
         wxCheckBox* m_showGridLines;
         wxCheckBox* m_autoGroupCols;
         wxCheckBox* m_showQMarks;
+        wxCheckBox* m_useHeadsAsLabels;
         wxCheckBox* m_ExtendedInfo;
         wxCheckBox* m_ShowHints;
         wxCheckBox* m_CustomLanguage;

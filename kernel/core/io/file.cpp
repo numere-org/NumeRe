@@ -1392,7 +1392,7 @@ namespace NumeRe
             writeStringField("DTYPE=COMPLEX");
 
             // Note the type of the column
-            writeStringField("CTYPE="+toUpperCase(TableColumn::typeToString(col->m_type)));
+            writeStringField("CTYPE="+toUpperCaseAnsi(TableColumn::typeToString(col->m_type)));
 
             uint32_t lenPos = tellp();
             // Store the position of the next column
@@ -1815,7 +1815,7 @@ namespace NumeRe
         {
             // Get the actual column type
             std::string sColType = readStringField();
-            TableColumn::ColumnType type = TableColumn::stringToType(toLowerCase(sColType.substr(sColType.find('=')+1)));
+            TableColumn::ColumnType type = TableColumn::stringToType(toLowerCaseAnsi(sColType.substr(sColType.find('=')+1)));
 
             // Jump over the colum end information
             readNumField<uint32_t>();
@@ -3636,15 +3636,17 @@ namespace NumeRe
 
         if (meta.m_xUnit.length())
         {
-            if (toUpperCase(meta.m_xUnit) == "1/CM")
+            std::string sUpperUnit = toUpperCaseAnsi(meta.m_xUnit);
+
+            if (sUpperUnit == "1/CM")
                 meta.m_xUnit = "Wave number k|1/cm";
-            else if (toUpperCase(meta.m_xUnit) == "MICROMETERS")
+            else if (sUpperUnit == "MICROMETERS")
                 meta.m_xUnit = "Wave length lambda|mu m";
-            else if (toUpperCase(meta.m_xUnit) == "NANOMETERS")
+            else if (sUpperUnit == "NANOMETERS")
                 meta.m_xUnit = "Wave length lambda|nm";
-            else if (toUpperCase(meta.m_xUnit) == "SECONDS")
+            else if (sUpperUnit == "SECONDS")
                 meta.m_xUnit = "Time t|s";
-            else if (toUpperCase(meta.m_xUnit) == "1/S" || toUpperCase(meta.m_xUnit) == "1/SECONDS")
+            else if (sUpperUnit == "1/S" || sUpperUnit == "1/SECONDS")
                 meta.m_xUnit = "Frequency f|Hz";
         }
         else if (meta.m_isRruff)
@@ -3652,15 +3654,17 @@ namespace NumeRe
 
         if (meta.m_yUnit.length())
         {
-            if (toUpperCase(meta.m_yUnit) == "TRANSMITTANCE")
+            std::string sUpperUnit = toUpperCaseAnsi(meta.m_yUnit);
+
+            if (sUpperUnit == "TRANSMITTANCE")
                 meta.m_yUnit = "Transmittance|%";
-            else if (toUpperCase(meta.m_yUnit) == "REFLECTANCE")
+            else if (sUpperUnit == "REFLECTANCE")
                 meta.m_yUnit = "Reflectance|%";
-            else if (toUpperCase(meta.m_yUnit) == "ABSORBANCE")
+            else if (sUpperUnit == "ABSORBANCE")
                 meta.m_yUnit = "Absorbance|%";
-            else if (toUpperCase(meta.m_yUnit) == "KUBELKA-MUNK")
+            else if (sUpperUnit == "KUBELKA-MUNK")
                 meta.m_yUnit = "Kubelka-Munk";
-            else if (toUpperCase(meta.m_yUnit) == "ARBITRARY UNITS" || meta.m_yUnit.starts_with("Intensity"))
+            else if (sUpperUnit == "ARBITRARY UNITS" || meta.m_yUnit.starts_with("Intensity"))
                 meta.m_yUnit = "Intensity";
         }
         else if (meta.m_isRruff)
@@ -4594,7 +4598,7 @@ namespace NumeRe
     static void evalIndices(const std::string& _sIndices, size_t& nLine, size_t& nCol)
     {
         //A1 -> IV65536
-        std::string sIndices = toUpperCase(_sIndices);
+        std::string sIndices = toUpperCaseAnsi(_sIndices);
 
         for (size_t i = 0; i < sIndices.length(); i++)
         {

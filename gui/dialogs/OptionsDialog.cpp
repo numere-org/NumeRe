@@ -220,6 +220,7 @@ void OptionsDialog::CreateConfigPage()
 
     m_compactTables = panel->CreateCheckBox(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_COMPACTTABLES"));
     m_showGridLines = panel->CreateCheckBox(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_SHOWGRIDLINES"));
+    m_useHeadsAsLabels = panel->CreateCheckBox(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_USEHEADSASLABELS"));
     m_autoGroupCols = panel->CreateCheckBox(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_AUTOGROUPCOLS"));
     m_showQMarks = panel->CreateCheckBox(group->GetStaticBox(), group, _guilang.get("GUI_OPTIONS_SHOWQMARKS"));
 
@@ -873,6 +874,7 @@ bool OptionsDialog::EvaluateOptions()
     mSettings[SETTING_B_SHOWGRIDLINES].active() = m_showGridLines->IsChecked();
     mSettings[SETTING_B_AUTOGROUPCOLS].active() = m_autoGroupCols->IsChecked();
     mSettings[SETTING_B_SHOWQMARKS].active() = m_showQMarks->IsChecked();
+    mSettings[SETTING_B_HEADSASLABELS].active() = m_useHeadsAsLabels->IsChecked();
     mSettings[SETTING_B_DEFCONTROL].active() = m_AutoLoadDefines->IsChecked();
     mSettings[SETTING_B_GREETING].active() = m_showGreeting->IsChecked();
     mSettings[SETTING_B_LOADEMPTYCOLS].active() = m_LoadCompactTables->IsChecked();
@@ -1003,6 +1005,7 @@ void OptionsDialog::InitializeDialog()
     m_showGridLines->SetValue(mSettings[SETTING_B_SHOWGRIDLINES].active());
     m_autoGroupCols->SetValue(mSettings[SETTING_B_AUTOGROUPCOLS].active());
     m_showQMarks->SetValue(mSettings[SETTING_B_SHOWQMARKS].active());
+    m_useHeadsAsLabels->SetValue(mSettings[SETTING_B_HEADSASLABELS].active());
     m_AutoLoadDefines->SetValue(mSettings[SETTING_B_DEFCONTROL].active());
     m_showGreeting->SetValue(mSettings[SETTING_B_GREETING].active());
     m_LoadCompactTables->SetValue(mSettings[SETTING_B_LOADEMPTYCOLS].active());

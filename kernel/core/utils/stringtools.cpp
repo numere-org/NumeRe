@@ -751,9 +751,11 @@ double StrToDb(const std::string& sString)
 /////////////////////////////////////////////////
 double StrToLogical(const std::string& sString)
 {
-    if (toLowerCase(sString) == "true" || sString == "1")
+    std::string sLower = toLowerCaseAnsi(sString);
+
+    if (sLower == "true" || sString == "1")
         return 1.0;
-    else if (toLowerCase(sString) == "false" || sString == "0")
+    else if (sLower == "false" || sString == "0")
         return 0.0;
 
     return StrToCmplx(sString).real();
@@ -773,8 +775,10 @@ std::complex<double> StrToCmplx(const std::string& sString)
     double re, im;
 
     //if (!isConvertible(sString, CONVTYPE_VALUE) || sString == "---") <-- Should be obsolete due to the fact that it should be checked in advance
+    std::string sLower = toLowerCaseAnsi(sString);
+
     if (sString == "---"
-        || (sString.length() < 4 && (toLowerCase(sString) == "na" || toLowerCase(sString) == "n/a")))
+        || (sString.length() < 4 && (sLower == "na" || sLower == "n/a")))
         return NAN;
 
     const char* pStart = sString.c_str();
@@ -1051,7 +1055,7 @@ mu::Value StrToValue(const std::string& sStrValue)
 double parseDuration(const std::string& sDuration)
 {
     // 56y 23wk 1d 0:00:00.xxxxxx
-    if (sDuration == "---" || toLowerCase(sDuration) == "nan")
+    if (sDuration == "---" || toLowerCaseAnsi(sDuration) == "nan")
         return NAN;
 
     bool isNegative = sDuration.front() == '-';
@@ -1348,6 +1352,63 @@ std::string toUpperCase(const std::string& sLowerCase)
 }
 
 
+/////////////////////////////////////////////////
+/// \brief Converts uppercase to lowercase
+/// letters.
+///
+/// \param sUpperCase const std::string&
+/// \return std::string
+///
+/////////////////////////////////////////////////
+std::string toLowerCaseAnsi(const std::string& sUpperCase)
+{
+    std::string sLowerCase = sUpperCase;
+    constexpr int charDiff = (int)'a' - (int)'A';
+
+    for (size_t i = 0; i < sLowerCase.length(); i++)
+    {
+        // --> Laufe alle Zeichen im String ab und pruefe, ob ihr CHAR-Wert zwischen A und Z liegt
+        if ((int)sLowerCase[i] >= (int)'A' && (int)sLowerCase[i] <= (int)'Z')
+            sLowerCase[i] = (char)((int)sLowerCase[i] + charDiff);
+    }
+    return sLowerCase;
+}
+
+
+/////////////////////////////////////////////////
+/// \brief Converts lowercase letters to
+/// uppercase ones.
+///
+/// \param sLowerCase const std::string&
+/// \return std::string
+///
+/////////////////////////////////////////////////
+std::string toUpperCaseAnsi(const std::string& sLowerCase)
+{
+    std::string sUpperCase = sLowerCase;
+    const int EQUAL = 0;
+    constexpr int charDiff = (int)'A' - (int)'a';
+
+    for (size_t i = 0; i < sUpperCase.length(); i++)
+    {
+        // Handle escape characters like linebreaks or tabulator characters
+        if ((!i || sUpperCase[i - 1] != '\\') && (sUpperCase.compare(i, 2, "\\n") == EQUAL || sUpperCase.compare(i, 2, "\\t") == EQUAL))
+        {
+            i++;
+            continue;
+        }
+        else if (sUpperCase.compare(i, 2, "\\n") == EQUAL)
+            sUpperCase.replace(i, 2, "N");
+        else if (sUpperCase.compare(i, 2, "\\t") == EQUAL)
+            sUpperCase.replace(i, 2, "T");
+        else if ((int)sUpperCase[i] >= (int)'a' && (int)sLowerCase[i] <= (int)'z')
+            sUpperCase[i] = (char)((int)sUpperCase[i] + charDiff);
+    }
+
+    return sUpperCase;
+}
+
+
 // Strict pattern requirements
 #define EU_DATE "-?(?:10|20|30|31|[0-2][1-9])\\.(?:10|11|12|0[1-9])\\.\\d\\d(?:\\d\\d+)?"
 
@@ -1358,8 +1419,8 @@ std::string toUpperCase(const std::string& sLowerCase)
 #define ISO_TIME "\\d\\d?:\\d\\d(?::\\d\\d(?:\\.\\d+)?)?"
 #define ISO_TIMEZONE "(?:Z| *[\\+-]\\d\\d(:?\\d\\d)?)?"
 
-#define NUMBER_PATTERN "(\\d{1,3}(?:[\\., ]\\d{3})*|\\.?\\d+)(?:[\\.,]\\d*)?(?:e[\\+-]?\\d+)?"
-#define COMPLEX_PART " *(i *\\* *)?(?:" NUMBER_PATTERN "|nan ?|inf ?)(i| *\\* *i)?"
+#define NUMBER_PATTERN "(?:\\d{1,3}(?:[\\., ]\\d{3})*|\\.?\\d+)(?:[\\.,]\\d*)?(?:e[\\+-]?\\d+)?"
+#define COMPLEX_PART " *(?:i *\\* *)?(?:" NUMBER_PATTERN "|nan ?|inf ?)(?:i| *\\* *i)?"
 #define FULL_NUMBER "([\\+-]?" COMPLEX_PART ")?( *[\\+-]" COMPLEX_PART ")?"
 
 
@@ -1375,7 +1436,7 @@ std::string toUpperCase(const std::string& sLowerCase)
 /////////////////////////////////////////////////
 bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsVoter* voter)
 {
-    std::string sLowerStr = toLowerCase(sStr);
+    std::string sLowerStr = toLowerCaseAnsi(sStr);
 
     if (type == CONVTYPE_VALUE)
     {
@@ -1450,13 +1511,9 @@ bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsV
             if (inNum)
                 voter->endParseAndVote(sLowerStr.length()-1);
 
-            if (!voter->isComplex() && std::regex_search(sLowerStr, COMPLEX_VALUE))
-                voter->makeComplex();
+            /*if (!voter->isComplex() && std::regex_search(sLowerStr, COMPLEX_VALUE))
+                voter->makeComplex();*/
         }
-
-        // Try to detect dates
-        if (isConvertible(sStr, CONVTYPE_DATE_TIME))
-            return false;
 
         return std::regex_match(sLowerStr, NUMBER);
     }
@@ -1495,9 +1552,9 @@ bool isConvertible(const std::string& sStr, ConvertibleType type, NumberFormatsV
                                        std::regex_constants::optimize);
         static std::regex ISO_REVDATETIME(" *" ISO_TIME "[ ,]*" ISO_DATE " *",
                                           std::regex_constants::optimize);
-        static std::regex EU_DATETIME(" *(?:" EU_DATE ")?[ ,]*(?:" ISO_TIME ")?[ ,]*(?:" EU_DATE ")? *",
+        static std::regex EU_DATETIME(" *(?:" ISO_TIME ")?[ ,]*" EU_DATE "[ ,]*(?:" ISO_TIME ")? *",
                                       std::regex_constants::optimize);
-        static std::regex FORCED_EU_DATETIME(" *(?:" FORCED_EU_DATE ")?[ ,]*(?:" ISO_TIME ")?[ ,]*(?:" FORCED_EU_DATE ")? *",
+        static std::regex FORCED_EU_DATETIME(" *(?:" ISO_TIME ")?[ ,]*" FORCED_EU_DATE "[ ,]*(?:" ISO_TIME ")? *",
                                              std::regex_constants::optimize);
 
         // Try to detect dates

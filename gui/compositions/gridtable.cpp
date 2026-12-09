@@ -42,7 +42,7 @@ int GridNumeReTable::getRow(int row) const
 /////////////////////////////////////////////////
 /// \brief Default constructor.
 /////////////////////////////////////////////////
-GridNumeReTable::GridNumeReTable() : m_showQMarks(true), m_sortIndex(0, VectorIndex::OPEN_END), m_currentSheet(0)
+GridNumeReTable::GridNumeReTable() : m_showQMarks(true), m_headsAsLabels(false), m_sortIndex(0, VectorIndex::OPEN_END), m_currentSheet(0)
 {
     _table = NumeRe::TableView();
     m_numHeadLines = _table.getHeadCount(m_currentSheet);
@@ -57,7 +57,7 @@ GridNumeReTable::GridNumeReTable() : m_showQMarks(true), m_sortIndex(0, VectorIn
 /// \param numCols int
 ///
 /////////////////////////////////////////////////
-GridNumeReTable::GridNumeReTable(int numRows, int numCols) : m_showQMarks(true), m_sortIndex(0, VectorIndex::OPEN_END), m_currentSheet(0)
+GridNumeReTable::GridNumeReTable(int numRows, int numCols) : m_showQMarks(true), m_headsAsLabels(false), m_sortIndex(0, VectorIndex::OPEN_END), m_currentSheet(0)
 {
     _table = NumeRe::TableView(numRows-2, numCols-1, 1);
     m_numHeadLines = _table.getHeadCount(m_currentSheet);
@@ -71,9 +71,10 @@ GridNumeReTable::GridNumeReTable(int numRows, int numCols) : m_showQMarks(true),
 /// \param _extTable const NumeRe::Table&
 /// \param sheet size_t
 /// \param showQMarks bool
+/// \param useHeadsAsLabels bool
 ///
 /////////////////////////////////////////////////
-GridNumeReTable::GridNumeReTable(const NumeRe::TableView& _extTable, size_t sheet, bool showQMarks) : m_showQMarks(showQMarks), m_sortIndex(0, VectorIndex::OPEN_END), m_currentSheet(sheet)
+GridNumeReTable::GridNumeReTable(const NumeRe::TableView& _extTable, size_t sheet, bool showQMarks, bool useHeadsAsLabels) : m_showQMarks(showQMarks), m_headsAsLabels(useHeadsAsLabels), m_sortIndex(0, VectorIndex::OPEN_END), m_currentSheet(sheet)
 {
     _table = _extTable;
     m_numHeadLines = _table.getHeadCount(m_currentSheet);
@@ -620,6 +621,9 @@ wxString GridNumeReTable::GetColLabelValue(int col)
     if (iter != m_customColLabels.end())
         return iter->second;
 
+    if (m_headsAsLabels && col+1 < GetColsCount())
+        return wxFromUtf8(_table.getCleanHeadPart(col, m_currentSheet, 0));
+
     return toString(col+1);
 }
 
@@ -855,7 +859,7 @@ std::vector<std::string> GridNumeReTable::getCategories(int col) const
 
 
 /////////////////////////////////////////////////
-/// \brief Enable or disable the quoation marks
+/// \brief Enable or disable the quotation marks
 /// around strings.
 ///
 /// \param enable bool
@@ -865,6 +869,20 @@ std::vector<std::string> GridNumeReTable::getCategories(int col) const
 void GridNumeReTable::enableQuotationMarks(bool enable)
 {
     m_showQMarks = enable;
+}
+
+
+/////////////////////////////////////////////////
+/// \brief Enable or disable the usage of column
+/// headings as column labels.
+///
+/// \param enable bool
+/// \return void
+///
+/////////////////////////////////////////////////
+void GridNumeReTable::enableHeadsAsLabels(bool enable)
+{
+    m_headsAsLabels = enable;
 }
 
 

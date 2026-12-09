@@ -407,7 +407,7 @@ void ProcedureVarFactory::checkArgumentValue(const std::string& sArgument, const
 /////////////////////////////////////////////////
 bool ProcedureVarFactory::checkSymbolName(const std::string& sSymbolName) const
 {
-    return sSymbolName.length() && !isdigit(sSymbolName[0]) && toLowerCase(sSymbolName).find_first_not_of(" abcdefghijklmnopqrstuvwxyz1234567890_(){}&") == std::string::npos;
+    return sSymbolName.length() && !isdigit(sSymbolName[0]) && toLowerCaseAnsi(sSymbolName).find_first_not_of(" abcdefghijklmnopqrstuvwxyz1234567890_(){}&") == std::string::npos;
 }
 
 

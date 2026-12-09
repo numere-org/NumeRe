@@ -274,7 +274,7 @@ void LeveledLogger::push_line(Logger::LogLevel lvl, const std::string& sMessage)
     if (lvl < m_level)
         return;
 
-    std::string sLevel = toString(sys_time_now(), GET_MILLISECONDS) + "  " + strlfill(toUpperCase(levelToString(lvl)) + ":", 9, ' ');
+    std::string sLevel = toString(sys_time_now(), GET_MILLISECONDS) + "  " + strlfill(toUpperCaseAnsi(levelToString(lvl)) + ":", 9, ' ');
     push_info(sLevel + sMessage);
 }
 
