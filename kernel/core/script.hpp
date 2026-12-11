@@ -51,6 +51,7 @@ class Script : public FileSystem
         bool bValidScript;
         bool bLastScriptCommand;
         int nLine;
+        int nLastLine;
         int nInstallModeFlags;
         bool isInstallMode;
         bool isInInstallSection;
@@ -90,7 +91,7 @@ class Script : public FileSystem
         }
         inline size_t getCurrentLine() const
             {return m_include && m_include->is_open() ? m_include->getCurrentLine() : nLine;}
-        void openScript(std::string& _sScriptFileName, int nFromLine);
+        void openScript(std::string& _sScriptFileName, int nFromLine, int nToLine = -1);
         void close();
         void returnCommand();
         inline void setInstallProcedures(bool _bInstall = true)

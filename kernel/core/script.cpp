@@ -42,6 +42,7 @@ Script::Script() : FileSystem(), _localDef(true)
     nInstallModeFlags = ENABLE_DEFAULTS;
     nCurrentPackage = 0;
     nLine = 0;
+    nLastLine = -1;
 }
 
 
@@ -62,10 +63,12 @@ Script::~Script()
 /// with the passed file name.
 ///
 /// \param _sScriptFileName std::string&
+/// \param nFromLine int
+/// \param nToLine int
 /// \return void
 ///
 /////////////////////////////////////////////////
-void Script::openScript(std::string& _sScriptFileName, int nFromLine)
+void Script::openScript(std::string& _sScriptFileName, int nFromLine, int nToLine)
 {
     // Close an already opened script
     if (m_script)
@@ -73,51 +76,92 @@ void Script::openScript(std::string& _sScriptFileName, int nFromLine)
 
     _sScriptFileName = ValidFileName(_sScriptFileName, ".nscr");
 
+    if (!_sScriptFileName.length())
+        g_logger.error("Aborting. No valid script file was provided.");
+
     if (isInstallMode)
         g_logger.info("Installing " + _sScriptFileName + " ...");
     else
-        g_logger.info("Running " + _sScriptFileName + " ...");
+        g_logger.info("Opening " + _sScriptFileName + " ...");
 
     // Open the script, if the script file name exists
-    if (_sScriptFileName.length())
+    m_script.reset(new StyledTextFile(_sScriptFileName));
+
+    // Ensure that the script exists and is a valid file
+    if (m_script->getLastPosition() == -1)
     {
-        m_script.reset(new StyledTextFile(_sScriptFileName));
-
-        // Ensure that the script exists and is a valid file
-        if (m_script->getLastPosition() == -1)
-        {
-            // If the user tried to install something, we're
-            // looking it up before sending out the non-existent
-            // file error
-            if (isInstallMode && handleRepositoryInstall(getFileParts(_sScriptFileName)[2]))
-                return;
-
-            close();
-            throw SyntaxError(SyntaxError::SCRIPT_NOT_EXIST, "", SyntaxError::invalid_position, _sScriptFileName);
-        }
-
-        // Ensure that the starting line is within the valid regime
-        if (nFromLine < 0 || nFromLine >= m_script->getLinesCount())
-        {
-            close();
+        // If the user tried to install something, we're
+        // looking it up before sending out the non-existent
+        // file error
+        if (isInstallMode && handleRepositoryInstall(getFileParts(_sScriptFileName)[2]))
             return;
+
+        close();
+        throw SyntaxError(SyntaxError::SCRIPT_NOT_EXIST, "", SyntaxError::invalid_position, _sScriptFileName);
+    }
+
+    // Ensure that the starting line is within the valid regime
+    if (nFromLine < 0 || nFromLine >= m_script->getLinesCount())
+    {
+        close();
+        return;
+    }
+
+    // Set the defaults
+    sScriptFileName = _sScriptFileName;
+    bValidScript = true;
+    nInstallModeFlags = ENABLE_DEFAULTS;
+    sHelpID = "";
+    sInstallID = "";
+    nLine = 0;
+    nLastLine = m_script->getLinesCount();
+    _localDef.reset();
+    _symdefs.clear();
+    bLastScriptCommand = false;
+
+    static FlowCtrl flowCtrlSyntaxHelper(true);
+    int nBlockStartLine = 0;
+    int nStartLine = 0;
+
+    // Advance to the requested start line and parse file specific
+    // constants, includes and function definitions
+    while (nLine < nFromLine && isOpen())
+    {
+        std::string sCmdline = getNextScriptCommand();
+
+        // Detect possible flow control blocks
+        if (flowCtrlSyntaxHelper.getCurrentBlockDepth() > 0)
+            flowCtrlSyntaxHelper.addToControlFlowBlock(sCmdline, nLine);
+        else if (flowCtrlSyntaxHelper.isFlowCtrlStatement(findCommand(sCmdline).sString))
+        {
+            flowCtrlSyntaxHelper.addToControlFlowBlock(sCmdline, nLine);
+
+            // Store the start position, if this block is longer than
+            // one line. Note that the current line has incremented after
+            // we read a line from the script
+            if (flowCtrlSyntaxHelper.getCurrentBlockDepth() > 0)
+                nBlockStartLine = nLine-1;
         }
+        else if (findCommand(sCmdline).sString == "return")
+            break;
+    }
 
-        // Set the defaults
-        sScriptFileName = _sScriptFileName;
-        bValidScript = true;
-        nInstallModeFlags = ENABLE_DEFAULTS;
-        sHelpID = "";
-        sInstallID = "";
-        nLine = 0;
-        _localDef.reset();
-        _symdefs.clear();
-        int nBlockStartLine = 0;
-        static FlowCtrl flowCtrlSyntaxHelper(true);
+    if (!isOpen())
+        return;
 
+    // If we're still inside a block, go back to its start position
+    if (nLine >= nFromLine && flowCtrlSyntaxHelper.getCurrentBlockDepth() > 0)
+        nStartLine = nBlockStartLine;
+    else if (nLine > nFromLine)
+        nStartLine = nFromLine; // This is a quick fix for problems, which arise from empty lines
+    else
+        nStartLine = nLine;
+
+    if (nToLine != -1)
+    {
         // Advance to the requested start line and parse file specific
         // constants, includes and function definitions
-        while (nLine < nFromLine && isOpen())
+        while (nLine < nToLine && isOpen())
         {
             std::string sCmdline = getNextScriptCommand();
 
@@ -134,20 +178,28 @@ void Script::openScript(std::string& _sScriptFileName, int nFromLine)
                 if (flowCtrlSyntaxHelper.getCurrentBlockDepth() > 0)
                     nBlockStartLine = nLine-1;
             }
+            else if (findCommand(sCmdline).sString == "return")
+                break;
         }
 
         if (!isOpen())
             return;
 
         // If we're still inside a block, go back to its start position
-        if (nLine >= nFromLine && flowCtrlSyntaxHelper.getCurrentBlockDepth() > 0)
+        if (nLine >= nToLine && flowCtrlSyntaxHelper.getCurrentBlockDepth() > 0)
         {
             flowCtrlSyntaxHelper.reset();
-            nLine = nBlockStartLine;
+            nLastLine = nBlockStartLine;
         }
-        else if (nLine > nFromLine)
-            nLine = nFromLine; // This is a quick fix for problems, which arise from empty lines
+        else if (nLine > nToLine)
+            nLastLine = nToLine; // This is a quick fix for problems, which arise from empty lines
+        else
+            nLastLine = nLine;
     }
+
+    nLine = nStartLine;
+
+    g_logger.info("Running " + sScriptFileName + " from line " + toString(nLine+1) + " up to line " + toString(nLastLine) + " ...");
 }
 
 
@@ -211,6 +263,7 @@ void Script::close()
         sHelpID.clear();
         sInstallID.clear();
         nLine = 0;
+        nLastLine = -1;
         _localDef.reset();
         _symdefs.clear();
     }
@@ -806,7 +859,7 @@ std::string Script::getNextScriptCommandFromScript()
 
     // Search for the next valid and non-empty line
     // in the current script
-    while (m_script && nLine < m_script->getLinesCount() && !sScriptCommand.length())
+    while (m_script && nLine < nLastLine && !sScriptCommand.length())
     {
         string sCurrentLine;
 
@@ -841,7 +894,7 @@ std::string Script::getNextScriptCommandFromScript()
                 }
             }
         }
-        while (nLine < m_script->getLinesCount() && sScriptCommand.length() > 2 && sScriptCommand.substr(sScriptCommand.length()-2) == "\\\\");
+        while (nLine < nLastLine && sScriptCommand.length() > 2 && sScriptCommand.substr(sScriptCommand.length()-2) == "\\\\");
 
         // Ignore empty lines
         if (!sScriptCommand.length())
@@ -1014,7 +1067,7 @@ std::string Script::getNextScriptCommandFromScript()
     }
 
     // close the script, if this is the last command
-    if (!m_script || nLine >= m_script->getLinesCount())
+    if (!m_script || nLine >= nLastLine)
     {
         bLastScriptCommand = true;
         Script::close();

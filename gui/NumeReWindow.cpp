@@ -1821,6 +1821,10 @@ void NumeReWindow::OnMenuEvent(wxCommandEvent &event)
 
         case ID_MENU_EXECUTE:
         case ID_MENU_EXECUTE_FROM_LINE:
+        case ID_MENU_EXECUTE_FROM_LINE_RCLICK:
+        case ID_MENU_EXECUTE_SECTION:
+        case ID_MENU_EXECUTE_SECTION_RCLICK:
+        case ID_MENU_EXECUTE_SECTION_ADVANCE:
         {
             if (!m_book->getCurrentEditor())
                 break;
@@ -5638,6 +5642,9 @@ void NumeReWindow::UpdateMenuBar()
     menuTools->AppendSeparator();
     menuTools->Append(ID_MENU_EXECUTE, _guilang.get("GUI_MENU_EXECUTE"), _guilang.get("GUI_MENU_EXECUTE_TTP"));
     menuTools->Append(ID_MENU_EXECUTE_FROM_LINE, _guilang.get("GUI_MENU_EXECUTE_FROM_LINE"), _guilang.get("GUI_MENU_EXECUTE_FROM_LINE_TTP"));
+    menuTools->Append(ID_MENU_EXECUTE_SECTION, _guilang.get("GUI_MENU_EXECUTE_SECTION"), _guilang.get("GUI_MENU_EXECUTE_SECTION_TTP"));
+    menuTools->Append(ID_MENU_EXECUTE_SECTION_ADVANCE, _guilang.get("GUI_MENU_EXECUTE_SECTION_ADVANCE"), _guilang.get("GUI_MENU_EXECUTE_SECTION_ADVANCE_TTP"));
+    menuTools->AppendSeparator();
     menuTools->Append(wxID_ANY, _guilang.get("GUI_MENU_FORMAT"), menuFormat);
     menuTools->Append(wxID_ANY, _guilang.get("GUI_MENU_REFACTORING"), menuRefactoring);
     menuTools->Append(ID_MENU_TOGGLE_COMMENT_LINE, _guilang.get("GUI_MENU_COMMENTLINE"), _guilang.get("GUI_MENU_COMMENTLINE_TTP"));
@@ -7472,7 +7479,7 @@ void NumeReWindow::OnExecuteFile(const std::string& sFileName, int id)
         // Define the command including the line to execute from
         if (id == ID_MENU_EXECUTE)
             command = "start \"" + command + "\"";
-        else if (id == ID_MENU_EXECUTE_FROM_LINE)
+        else if (id == ID_MENU_EXECUTE_FROM_LINE || id == ID_MENU_EXECUTE_FROM_LINE_RCLICK)
         {
             NumeReEditor* focusEd = m_book->getFocusedEditor();
 
@@ -7482,11 +7489,37 @@ void NumeReWindow::OnExecuteFile(const std::string& sFileName, int id)
             // Get the current line
             int nStartLine = focusEd->GetCurrentLine() + 1;
 
+            if (id == ID_MENU_EXECUTE_FROM_LINE_RCLICK)
+                nStartLine = focusEd->GetLineForMarkerOperation() + 1;
+
             // Get the valid starting point
             nStartLine = focusEd->getStartLine(nStartLine);
 
             // Set the command
             command = "start \"" + command + "\"" + " -set fromline=" + std::to_string(nStartLine);
+        }
+        else if (id == ID_MENU_EXECUTE_SECTION || id == ID_MENU_EXECUTE_SECTION_RCLICK || id == ID_MENU_EXECUTE_SECTION_ADVANCE)
+        {
+            NumeReEditor* focusEd = m_book->getFocusedEditor();
+
+            if (!focusEd)
+                return;
+
+            // Get the current line
+            int nStartLine = focusEd->GetCurrentLine();
+
+            if (id == ID_MENU_EXECUTE_SECTION_RCLICK)
+                nStartLine = focusEd->GetLineForMarkerOperation();
+
+            // Get the valid starting point
+            std::pair<int, int> section = focusEd->getSection(nStartLine);
+
+            // Set the command
+            command = "start \"" + command + "\""
+                + " -set fromline=" + std::to_string(section.first) + " untilline=" + std::to_string(section.second);
+
+            if (id == ID_MENU_EXECUTE_SECTION_ADVANCE && section.second < focusEd->GetLineCount())
+                focusEd->GotoLine(section.second);
         }
     }
     else if (command.rfind(".nlyt") != std::string::npos)

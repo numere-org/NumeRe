@@ -3753,6 +3753,8 @@ static CommandReturnValues cmd_start(string& sCmd)
 
     // Get the line to start from
     int nFromLine = 0;
+    int nToLine = -1;
+
     if (cmdParser.hasParam("fromline"))
     {
         // Get the line parameter and subtract 1 to match the internal line count
@@ -3760,7 +3762,14 @@ static CommandReturnValues cmd_start(string& sCmd)
         nFromLine = vecFromLine.getAsScalarInt() - 1;
     }
 
-    _script.openScript(sFileName, nFromLine);
+    if (cmdParser.hasParam("untilline"))
+    {
+        // Get the line parameter and subtract 1 to match the internal line count
+        mu::Array vecFromLine = cmdParser.getParsedParameterValue("untilline");
+        nToLine = vecFromLine.getAsScalarInt();
+    }
+
+    _script.openScript(sFileName, nFromLine, nToLine);
 
     return COMMAND_PROCESSED;
 }

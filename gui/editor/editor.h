@@ -293,6 +293,7 @@ class NumeReEditor : public wxStyledTextCtrl, public wxThreadHelper
 		}
 
 		int getStartLine(int line);
+		std::pair<int, int> getSection(int line);
 
 		void AnalyseCode();
 

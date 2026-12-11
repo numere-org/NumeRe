@@ -306,7 +306,8 @@ NumeReEditor::NumeReEditor(NumeReWindow* mframe, wxWindow* parent, wxWindowID id
     m_popupMenu.Append(ID_MENU_PASTE, _guilang.get("GUI_MENU_EDITOR_PASTE"));
     m_popupMenu.AppendSeparator();
 
-    m_popupMenu.Append(ID_MENU_EXECUTE_FROM_LINE, _guilang.get("GUI_MENU_EDITOR_RUN_FROM_LINE"));
+    m_popupMenu.Append(ID_MENU_EXECUTE_FROM_LINE_RCLICK, _guilang.get("GUI_MENU_EDITOR_RUN_FROM_LINE"));
+    m_popupMenu.Append(ID_MENU_EXECUTE_SECTION_RCLICK, _guilang.get("GUI_MENU_EDITOR_RUN_SECTION"));
     m_popupMenu.AppendSeparator();
 
     m_popupMenu.Append(ID_FOLD_CURRENT_BLOCK, _guilang.get("GUI_MENU_EDITOR_FOLDCURRENTBLOCK"));
@@ -9283,6 +9284,48 @@ int NumeReEditor::getStartLine(int line)
         line--;
 
     return line;
+}
+
+
+/////////////////////////////////////////////////
+/// \brief This function returns the current code
+/// section, which the cursor is in to provide a
+/// section-based execution model.
+///
+/// \param line int
+/// \return std::pair<int,int>
+///
+/////////////////////////////////////////////////
+std::pair<int,int> NumeReEditor::getSection(int line)
+{
+    // Only check for scripts and do not do further checks for line 0
+    if (m_fileType != FILE_NSCR)
+        return std::make_pair(1, GetLineCount());
+
+    if (HasSelection())
+        return std::make_pair(LineFromPosition(GetSelectionStart())+1, LineFromPosition(GetSelectionEnd())+1);
+
+    int nMarker;
+    int nMarkerMask = (1 << MARKER_SECTION);
+
+    if (!MarkerOnLine(line, MARKER_SECTION))
+    {
+        nMarker = MarkerPrevious(line, nMarkerMask);
+
+        if (nMarker == -1)
+            line = 0;
+        else
+            line = nMarker;
+    }
+
+    // Find the next marker
+    nMarker = MarkerNext(line+1, nMarkerMask);
+
+    // Wrap around the search, if nothing was found
+    if (nMarker == -1)
+        nMarker = GetLineCount();
+
+    return std::make_pair(line+1, nMarker);
 }
 
 

@@ -38,3 +38,4 @@ Fixed	Relational comparisons with NaN do now work as indented.
 New	The table method "TAB().stack()" can be used to stack multiple tables on top of each other respecting their column schema.
 Cleaned	Data imports involving column conversions (e.g. CSV) are now a lot faster.
 Applied	One can now show the column names instead of the column number in the data viewer.
+Applied	There are now options to execute single sections of scripts (either created by doccomments or via selecting with the cursor).
